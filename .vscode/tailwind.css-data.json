@@ -1,0 +1,9 @@
+{
+  "version": 1.1,
+  "atDirectives": [
+    {
+      "name": "@theme",
+      "description": "Define as variáveis de tema do Tailwind CSS 4."
+    }
+  ]
+}

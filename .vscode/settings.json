@@ -1,5 +1,8 @@
 {
   "files.associations": {
-    "src/index.css": "tailwindcss"
-  }
+    "**/src/index.css": "tailwindcss"
+  },
+  "css.customData": [
+    ".vscode/tailwind.css-data.json"
+  ]
 }
