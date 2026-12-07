@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  listarEditaisFirestore, salvarEditalFirestore, excluirEditalFirestore,
+  listarEditaisFirestore, criarEditalFirestore, salvarEditalFirestore, excluirEditalFirestore,
   migrarEditaisDaApiParaFirestore,
 } from '../services/editaisFirestoreService.js'
-import { gerarIdEdital } from '../models/editalModel.js'
 
 export function useEditaisController(habilitado) {
   const [lista, setLista] = useState([])
@@ -72,13 +71,11 @@ export function useEditaisController(habilitado) {
   }
 
   const criarEdital = (dados) => executarAcao(async () => {
-    const id = dados.id?.trim() || gerarIdEdital(dados.orgao, dados.cargo, dados.dataProva?.slice(0, 4))
-    if (lista.some((edital) => String(edital.id) === id)) throw new Error('Já existe um edital com esse ID.')
-    await salvarEditalFirestore({ ...dados, id })
+    await criarEditalFirestore(dados)
   }, 'Concurso criado com sucesso.')
 
   const atualizarEdital = (id, dados) => executarAcao(
-    () => salvarEditalFirestore({ ...dados, id }, true), 'Concurso atualizado com sucesso.')
+    () => salvarEditalFirestore({ ...dados, id: Number(id) }, true), 'Concurso atualizado com sucesso.')
   const excluirEdital = (id) => executarAcao(
     () => excluirEditalFirestore(id), 'Concurso excluído com sucesso.')
 

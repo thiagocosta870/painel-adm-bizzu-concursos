@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { Calendar, X } from 'lucide-react'
-import { gerarIdEdital } from '../models/editalModel.js'
 import MateriasSelector, { chaveMateria } from './MateriasSelector.jsx'
 
 const campo = 'mt-1 w-full rounded-xl border border-bizzu-border bg-bizzu-bg px-3 py-2 text-sm text-white focus:border-bizzu-yellow focus:outline-none'
@@ -9,22 +8,16 @@ export default function ConcursoFormModal({ edital, materiasDisponiveis = [], sa
   const edicao = Boolean(edital)
   const dataProvaRef = useRef(null)
   const [dados, setDados] = useState(() => ({
-    id: edital?.id == null ? '' : String(edital.id),
     orgao: edital?.orgao || '',
     cargo: edital?.cargo || '',
     nivel: edital?.nivel === 'Não informado' ? '' : edital?.nivel || '',
     dataProva: edital?.dataProva || '',
   }))
   const [selecionadas, setSelecionadas] = useState(() => edital?.materias?.map((materia) => materia.nome) || [])
-  const [idEditado, setIdEditado] = useState(edicao)
   const [erro, setErro] = useState('')
 
   function mudarGeral(nome, valor) {
-    setDados((atual) => {
-      const proximo = { ...atual, [nome]: valor }
-      if (!idEditado && !edicao) proximo.id = gerarIdEdital(proximo.orgao, proximo.cargo, proximo.dataProva?.slice(0, 4))
-      return proximo
-    })
+    setDados((atual) => ({ ...atual, [nome]: valor }))
   }
 
   function abrirCalendario() {
@@ -45,11 +38,6 @@ export default function ConcursoFormModal({ edital, materiasDisponiveis = [], sa
       setErro('Preencha órgão, cargo e selecione ao menos uma matéria.')
       return
     }
-    if (!dados.id.trim() || dados.id.includes('/')) {
-      setErro('Informe um ID válido para o concurso, sem barras.')
-      return
-    }
-
     const anteriores = new Map(edital?.materias?.map((materia) => [chaveMateria(materia.nome), materia]) || [])
     const materias = selecionadas.map((nome) => anteriores.get(chaveMateria(nome)) || { nome, assuntos: [] })
     setErro('')
@@ -90,7 +78,7 @@ export default function ConcursoFormModal({ edital, materiasDisponiveis = [], sa
                 </button>
               </span>
             </label>
-            <label className="text-sm sm:col-span-2">ID do concurso<input required readOnly={edicao} className={`${campo} ${edicao ? 'opacity-60' : ''}`} value={dados.id} onChange={(event) => { setIdEditado(true); setDados((atual) => ({ ...atual, id: event.target.value })) }} /></label>
+            <p className="text-xs text-neutral-400 sm:col-span-2">{edicao ? `ID do concurso: #${edital.id}` : 'ID numérico gerado automaticamente ao salvar.'}</p>
           </div>
           <MateriasSelector disponiveis={materiasDisponiveis} selecionadas={selecionadas} onChange={setSelecionadas} />
           {erro && <p role="alert" className="text-sm text-red-400">{erro}</p>}

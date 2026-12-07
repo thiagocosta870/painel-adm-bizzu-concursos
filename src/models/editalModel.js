@@ -49,16 +49,10 @@ export function normalizarEdital(editalApi) {
   }
 }
 
-export function gerarIdEdital(orgao, cargo, ano) {
-  return [orgao, cargo, ano].filter(Boolean).join('-')
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-}
-
 export function serializarEditalParaFirestore(formData) {
-  const id = formData.id
-  if (id === undefined || id === null || !String(id).trim() || String(id).includes('/')) {
-    throw new Error('Informe um ID válido para o concurso, sem barras.')
+  const id = Number(formData.id)
+  if (!Number.isSafeInteger(id) || id < 1 || formData.id === null || formData.id === undefined || String(formData.id).trim() === '') {
+    throw new Error('O ID do concurso deve ser um número inteiro positivo.')
   }
   const orgao = formData.orgao?.trim()
   const cargo = formData.cargo?.trim()
