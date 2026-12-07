@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bizzu-bg: #121212;
+  --color-bizzu-surface: #1E1E1E;
+  --color-bizzu-surface-hover: #2A2A2A;
+  --color-bizzu-border: #2E2E2E;
+  --color-bizzu-yellow: #FFC107;
+  --color-bizzu-yellow-hover: #E0A800;
+}
+
+body {
+  background-color: var(--color-bizzu-bg);
+  color: #F5F5F5;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #333333 #1E1E1E;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #1E1E1E;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #333333;
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #444444;
+}
+
+/* Enquadra a arte no PNG de 1536 × 1024, preservando uma folga ao redor do desenho. */
+.brand-logo {
+  position: relative;
+  aspect-ratio: 1196 / 476;
+  overflow: hidden;
+}
+
+.brand-logo__image {
+  position: absolute;
+  width: 128.4281%;
+  max-width: none;
+  height: auto;
+  left: -11.7057%;
+  top: -52.9412%;
+}
