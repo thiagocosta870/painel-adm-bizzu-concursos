@@ -173,14 +173,14 @@ export function ConcursosView({
               ) : editais.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-neutral-400">
-                    Nenhum concurso encontrado para "{busca}".
+                    Nenhum concurso encontrado para &quot;{busca}&quot;.
                   </td>
                 </tr>
               ) : (
                 editais.map((concurso) => (
                   <tr key={concurso.id} className="hover:bg-bizzu-surface-hover/60 transition-colors">
-                    <td className="py-3 px-3 font-medium text-white"><span className="block max-w-[180px] truncate" title={concurso.orgao}>{concurso.orgao}</span></td>
-                    <td className="py-3 px-3 text-neutral-300"><span className="block max-w-[220px] truncate" title={concurso.cargo}>{concurso.cargo}</span></td>
+                    <td className="py-3 px-3 font-medium text-white"><span className="block max-w-45 truncate" title={concurso.orgao}>{concurso.orgao}</span></td>
+                    <td className="py-3 px-3 text-neutral-300"><span className="block max-w-55 truncate" title={concurso.cargo}>{concurso.cargo}</span></td>
                     <td className="py-3 px-3 text-neutral-400">{concurso.nivel}</td>
                     <td className="py-3 px-3 text-neutral-300 whitespace-nowrap">
                       {concurso.dataProvaFormatada}

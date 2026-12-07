@@ -15,6 +15,7 @@ const LISTA_VAZIA = []
 
 export function useUsuariosController(habilitado) {
   const [lista, setLista] = useState(LISTA_VAZIA)
+  const [dataReferencia, setDataReferencia] = useState(0)
   const [carregando, setCarregando] = useState(habilitado)
   const [erro, setErro] = useState(null)
   const [revisao, setRevisao] = useState(0)
@@ -28,12 +29,13 @@ export function useUsuariosController(habilitado) {
   useEffect(() => {
     if (!habilitado) return
     let cancelado = false
-    setCarregando(true)
-    setErro(null)
 
     buscarUsuarios()
       .then((usuarios) => {
-        if (!cancelado) setLista(usuarios)
+        if (!cancelado) {
+          setLista(usuarios)
+          setDataReferencia(Date.now())
+        }
       })
       .catch((falha) => {
         if (!cancelado) setErro(mensagemFirestore(falha, 'Não foi possível carregar os usuários.'))
@@ -74,17 +76,22 @@ export function useUsuariosController(habilitado) {
   }, [listaVisivel, busca, filtroPush])
 
   const resumoUsuarios = useMemo(() => {
-    const agora = Date.now()
     return {
       total: listaVisivel.length,
       comPush: listaVisivel.filter((usuario) => usuario.temPush).length,
       novosUltimos7Dias: listaVisivel.filter(({ criadoEmDate }) => {
         const cadastro = criadoEmDate?.getTime()
-        return cadastro >= agora - DIAS_EM_MS && cadastro <= agora
+        return cadastro >= dataReferencia - DIAS_EM_MS && cadastro <= dataReferencia
       }).length,
       perfilIncompleto: listaVisivel.filter((usuario) => usuario.perfilIncompleto).length,
     }
-  }, [listaVisivel])
+  }, [listaVisivel, dataReferencia])
+
+  function recarregar() {
+    setCarregando(true)
+    setErro(null)
+    setRevisao((atual) => atual + 1)
+  }
 
   function abrirDetalhesUsuario(usuario) {
     if (!habilitado || usuario === usuarioSelecionado) return
@@ -116,6 +123,6 @@ export function useUsuariosController(habilitado) {
     setFiltroPush,
     abrirDetalhesUsuario,
     fecharDetalhes,
-    recarregar: () => setRevisao((atual) => atual + 1),
+    recarregar,
   }
 }

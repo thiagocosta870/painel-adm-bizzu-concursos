@@ -1,9 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Plus, X } from 'lucide-react'
-
-export function chaveMateria(nome) {
-  return nome.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR')
-}
+import { chaveMateria } from '../models/materiaModel.js'
 
 const campo = 'rounded-xl border border-bizzu-border bg-bizzu-bg px-3 py-2 text-sm text-white focus:border-bizzu-yellow focus:outline-none'
 

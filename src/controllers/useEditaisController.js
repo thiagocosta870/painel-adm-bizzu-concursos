@@ -15,13 +15,15 @@ export function useEditaisController(habilitado) {
   const [editalSelecionado, setEditalSelecionado] = useState(null)
   const [revisao, setRevisao] = useState(0)
 
-  const recarregar = useCallback(() => setRevisao((atual) => atual + 1), [])
+  const recarregar = useCallback(() => {
+    setCarregando(true)
+    setErro(null)
+    setRevisao((atual) => atual + 1)
+  }, [])
 
   useEffect(() => {
     if (!habilitado) return
     let cancelado = false
-    setCarregando(true)
-    setErro(null)
     listarEditaisFirestore().then((editais) => {
       if (!cancelado) {
         setLista(editais)

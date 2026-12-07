@@ -26,9 +26,10 @@ async function validarAdmin(usuario) {
 
   try {
     await encerramentoRestrito
-  } finally {
-    throw new Error(ACESSO_RESTRITO)
+  } catch (cause) {
+    throw new Error(ACESSO_RESTRITO, { cause })
   }
+  throw new Error(ACESSO_RESTRITO)
 }
 
 function verificarConfiguracao() {

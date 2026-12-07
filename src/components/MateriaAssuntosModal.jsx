@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Plus, Trash2, X } from 'lucide-react'
-import { chaveMateria } from './MateriasSelector.jsx'
+import { chaveMateria } from '../models/materiaModel.js'
 
 const campo = 'w-full rounded-xl border border-bizzu-border bg-bizzu-bg px-3 py-2 text-sm text-white focus:border-bizzu-yellow focus:outline-none'
 const chaveAssunto = (assunto) => assunto.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR')

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { LoaderCircle, Plus } from 'lucide-react'
-import { Sidebar, MENU_ITENS } from './components/Sidebar.jsx'
+import { Sidebar } from './components/Sidebar.jsx'
+import { MENU_ITENS } from './models/navegacaoModel.js'
 import BrandLogo from './components/BrandLogo.jsx'
 import ConcursoFormModal from './components/ConcursoFormModal.jsx'
 import { useAuthController } from './controllers/useAuthController.js'

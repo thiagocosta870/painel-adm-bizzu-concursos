@@ -1,22 +1,6 @@
-import {
-  LayoutDashboard,
-  Trophy,
-  FileText,
-  BookOpen,
-  Users,
-  Bell,
-  LogOut,
-} from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import BrandLogo from './BrandLogo.jsx'
-
-export const MENU_ITENS = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'concursos', label: 'Concursos', icon: Trophy },
-  { id: 'editais', label: 'Editais (IA)', icon: FileText },
-  { id: 'disciplinas', label: 'Disciplinas', icon: BookOpen },
-  { id: 'usuarios', label: 'Usuários', icon: Users },
-  { id: 'notificacoes', label: 'Notificações', icon: Bell },
-]
+import { MENU_ITENS } from '../models/navegacaoModel.js'
 
 export function Sidebar({ abaAtiva, onMudarAba, usuario, onLogout, saindo }) {
   const nome = usuario.displayName?.trim() || 'Admin Bizzu'

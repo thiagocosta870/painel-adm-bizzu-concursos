@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Calendar, X } from 'lucide-react'
-import MateriasSelector, { chaveMateria } from './MateriasSelector.jsx'
+import MateriasSelector from './MateriasSelector.jsx'
+import { chaveMateria } from '../models/materiaModel.js'
 
 const campo = 'mt-1 w-full rounded-xl border border-bizzu-border bg-bizzu-bg px-3 py-2 text-sm text-white focus:border-bizzu-yellow focus:outline-none'
 
