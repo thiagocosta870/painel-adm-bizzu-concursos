@@ -26,6 +26,15 @@ export const apiService = {
     return extrairLista(dados, ['editais', 'data', 'resultados'], 'editais').map(normalizarEdital)
   },
 
+  async buscarEditaisOriginais() {
+    const dados = await buscarJson('editais', 'editais')
+    return extrairLista(dados, ['editais', 'data', 'resultados'], 'editais')
+  },
+
+  async buscarEditalPorId(id) {
+    return buscarJson(`editais/${encodeURIComponent(id)}`, 'edital')
+  },
+
   async buscarMaterias() {
     const dados = await buscarJson('materias', 'matérias')
     return extrairLista(dados, ['materias', 'matérias', 'data', 'resultados'], 'matérias').map(normalizarMateria)

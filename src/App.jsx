@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { LoaderCircle, Plus } from 'lucide-react'
 import { Sidebar, MENU_ITENS } from './components/Sidebar.jsx'
 import BrandLogo from './components/BrandLogo.jsx'
+import ConcursoFormModal from './components/ConcursoFormModal.jsx'
 import { useAuthController } from './controllers/useAuthController.js'
 import { useEditaisController } from './controllers/useEditaisController.js'
 import { useUsuariosController } from './controllers/useUsuariosController.js'
@@ -34,7 +35,8 @@ export default function App() {
 
 function PainelAdmin({ auth }) {
   const [abaAtiva, setAbaAtiva] = useState('dashboard')
-  const controller = useEditaisController()
+  const [formulario, setFormulario] = useState(null)
+  const controller = useEditaisController(Boolean(auth.usuario))
   const usuariosController = useUsuariosController(Boolean(auth.usuario))
   const tituloAtual = MENU_ITENS.find((item) => item.id === abaAtiva)?.label ?? 'Dashboard'
 
@@ -56,7 +58,7 @@ function PainelAdmin({ auth }) {
               Gerencie os concursos, editais e alunos do Bizzu Concursos.
             </p>
           </div>
-          <button type="button" className="inline-flex items-center gap-2 bg-bizzu-yellow hover:bg-bizzu-yellow-hover text-black font-semibold px-5 py-2.5 rounded-xl transition-colors cursor-pointer">
+          <button type="button" onClick={() => setFormulario({ modo: 'criar' })} className="inline-flex items-center gap-2 bg-bizzu-yellow hover:bg-bizzu-yellow-hover text-black font-semibold px-5 py-2.5 rounded-xl transition-colors cursor-pointer">
             <Plus size={18} />
             <span>Novo Concurso</span>
           </button>
@@ -79,12 +81,23 @@ function PainelAdmin({ auth }) {
             totalUsuarios={usuariosController.resumoUsuarios.total}
             carregandoUsuarios={usuariosController.carregando}
             erroUsuarios={usuariosController.erro}
+            totalEditais={controller.totalEditais}
+            salvando={controller.salvando}
+            migrando={controller.migrando}
+            mensagemSucesso={controller.mensagemSucesso}
+            onEditar={(edital) => {
+              controller.setEditalSelecionado(null)
+              setFormulario({ modo: 'editar', edital })
+            }}
+            onSalvarAssuntos={controller.atualizarEdital}
+            onExcluir={controller.excluirEdital}
+            onMigrar={controller.migrarEditaisDaApi}
           />
         )}
 
         {abaAtiva === 'disciplinas' && (
           <DisciplinasView
-            materias={controller.materias}
+            materias={controller.disciplinasUnicas}
             carregando={controller.carregando}
             erro={controller.erro}
           />
@@ -101,6 +114,18 @@ function PainelAdmin({ auth }) {
           </div>
         )}
       </main>
+      {formulario && (
+        <ConcursoFormModal
+          key={formulario.edital?.id ?? 'novo'}
+          edital={formulario.edital}
+          materiasDisponiveis={controller.disciplinasUnicas}
+          salvando={controller.salvando}
+          onSalvar={(dados) => formulario.modo === 'editar'
+            ? controller.atualizarEdital(formulario.edital.id, dados)
+            : controller.criarEdital(dados)}
+          onFechar={() => setFormulario(null)}
+        />
+      )}
     </div>
   )
 }

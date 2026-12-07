@@ -35,6 +35,7 @@ export function normalizarEdital(editalApi) {
       : 'Encerrado'
 
   return {
+    ...editalApi,
     id: editalApi?.id ?? editalApi?._id ?? editalApi?.codigo,
     orgao: editalApi?.orgao || editalApi?.instituicao || editalApi?.nome || 'Órgão não informado',
     cargo: editalApi?.cargo || editalApi?.funcao || 'Cargo não informado',
@@ -45,5 +46,40 @@ export function normalizarEdital(editalApi) {
     totalMaterias: materias.length,
     totalAssuntos,
     status,
+  }
+}
+
+export function gerarIdEdital(orgao, cargo, ano) {
+  return [orgao, cargo, ano].filter(Boolean).join('-')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}
+
+export function serializarEditalParaFirestore(formData) {
+  const id = formData.id
+  if (id === undefined || id === null || !String(id).trim() || String(id).includes('/')) {
+    throw new Error('Informe um ID válido para o concurso, sem barras.')
+  }
+  const orgao = formData.orgao?.trim()
+  const cargo = formData.cargo?.trim()
+  const materias = formData.materias?.map((materia) => ({
+    ...materia,
+    nome: materia.nome?.trim(),
+    assuntos: (materia.assuntos || []).map((assunto) => String(assunto).trim()).filter(Boolean),
+  })).filter((materia) => materia.nome) || []
+  if (!orgao || !cargo || !materias.length) throw new Error('Preencha órgão, cargo e ao menos uma matéria.')
+
+  const camposOriginais = { ...formData }
+  for (const campo of ['dataProvaFormatada', 'totalMaterias', 'totalAssuntos', 'status', 'criadoEm', 'atualizadoEm']) {
+    delete camposOriginais[campo]
+  }
+  return {
+    ...camposOriginais,
+    id,
+    orgao,
+    cargo,
+    nivel: formData.nivel?.trim() || 'Não informado',
+    dataProva: formData.dataProva || null,
+    materias,
   }
 }
