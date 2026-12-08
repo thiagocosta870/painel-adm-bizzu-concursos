@@ -60,10 +60,10 @@ export function useEditaisController(habilitado) {
     setErro(null)
     setMensagemSucesso(null)
     try {
-      await acao()
+      const resultado = await acao()
       setMensagemSucesso(sucesso)
       recarregar()
-      return true
+      return resultado ?? true
     } catch (falha) {
       setErro(falha.message || 'Não foi possível concluir a operação.')
       return false
@@ -72,9 +72,7 @@ export function useEditaisController(habilitado) {
     }
   }
 
-  const criarEdital = (dados) => executarAcao(async () => {
-    await criarEditalFirestore(dados)
-  }, 'Concurso criado com sucesso.')
+  const criarEdital = (dados) => executarAcao(() => criarEditalFirestore(dados), 'Concurso criado com sucesso.')
 
   const atualizarEdital = (id, dados) => executarAcao(
     () => salvarEditalFirestore({ ...dados, id: Number(id) }, true), 'Concurso atualizado com sucesso.')

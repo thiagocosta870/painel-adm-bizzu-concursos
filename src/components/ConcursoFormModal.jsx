@@ -1,13 +1,13 @@
-import { useRef, useState } from 'react'
-import { Calendar, X } from 'lucide-react'
+import { useState } from 'react'
+import { X } from 'lucide-react'
 import MateriasSelector from './MateriasSelector.jsx'
 import { chaveMateria } from '../models/materiaModel.js'
+import DateInput from './DateInput.jsx'
 
 const campo = 'mt-1 w-full rounded-xl border border-bizzu-border bg-bizzu-bg px-3 py-2 text-sm text-white focus:border-bizzu-yellow focus:outline-none'
 
 export default function ConcursoFormModal({ edital, materiasDisponiveis = [], salvando, onSalvar, onFechar }) {
   const edicao = Boolean(edital)
-  const dataProvaRef = useRef(null)
   const [dados, setDados] = useState(() => ({
     orgao: edital?.orgao || '',
     cargo: edital?.cargo || '',
@@ -19,18 +19,6 @@ export default function ConcursoFormModal({ edital, materiasDisponiveis = [], sa
 
   function mudarGeral(nome, valor) {
     setDados((atual) => ({ ...atual, [nome]: valor }))
-  }
-
-  function abrirCalendario() {
-    const input = dataProvaRef.current
-    if (!input) return
-
-    try {
-      if (input.showPicker) input.showPicker()
-      else input.focus()
-    } catch {
-      input.focus()
-    }
   }
 
   async function enviar(event) {
@@ -61,23 +49,7 @@ export default function ConcursoFormModal({ edital, materiasDisponiveis = [], sa
             <label className="text-sm">Nível<input list="niveis-edital" className={campo} value={dados.nivel} onChange={(event) => mudarGeral('nivel', event.target.value)} /><datalist id="niveis-edital"><option value="Médio" /><option value="Superior" /><option value="Técnico" /><option value="Fundamental" /></datalist></label>
             <label className="text-sm">
               Data da prova
-              <span className="group relative block">
-                <input
-                  ref={dataProvaRef}
-                  type="date"
-                  className={`${campo} bizzu-date-input pr-11`}
-                  value={dados.dataProva}
-                  onChange={(event) => mudarGeral('dataProva', event.target.value)}
-                />
-                <button
-                  type="button"
-                  aria-label="Abrir calendário da data da prova"
-                  onClick={abrirCalendario}
-                  className="absolute inset-y-1 right-1 flex w-9 items-center justify-center rounded-lg text-bizzu-yellow transition-colors hover:bg-bizzu-yellow/10 hover:text-bizzu-yellow-hover focus-visible:outline-2 focus-visible:outline-bizzu-yellow"
-                >
-                  <Calendar size={19} strokeWidth={2} aria-hidden="true" />
-                </button>
-              </span>
+              <DateInput className={campo} value={dados.dataProva} onChange={(event) => mudarGeral('dataProva', event.target.value)} />
             </label>
             <p className="text-xs text-neutral-400 sm:col-span-2">{edicao ? `ID do concurso: #${edital.id}` : 'ID numérico gerado automaticamente ao salvar.'}</p>
           </div>

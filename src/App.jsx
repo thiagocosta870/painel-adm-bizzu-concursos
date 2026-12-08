@@ -6,11 +6,13 @@ import BrandLogo from './components/BrandLogo.jsx'
 import ConcursoFormModal from './components/ConcursoFormModal.jsx'
 import { useAuthController } from './controllers/useAuthController.js'
 import { useEditaisController } from './controllers/useEditaisController.js'
+import { useEditalIaController } from './controllers/useEditalIaController.js'
 import { useUsuariosController } from './controllers/useUsuariosController.js'
 import { ConcursosView } from './views/ConcursosView.jsx'
 import { DisciplinasView } from './views/DisciplinasView.jsx'
 import LoginView from './views/LoginView.jsx'
 import UsuariosView from './views/UsuariosView.jsx'
+import EditaisView from './views/EditaisView.jsx'
 
 export default function App() {
   const auth = useAuthController()
@@ -38,6 +40,7 @@ function PainelAdmin({ auth }) {
   const [abaAtiva, setAbaAtiva] = useState('dashboard')
   const [formulario, setFormulario] = useState(null)
   const controller = useEditaisController(Boolean(auth.usuario))
+  const editalIa = useEditalIaController(controller.criarEdital)
   const usuariosController = useUsuariosController(Boolean(auth.usuario))
   const tituloAtual = MENU_ITENS.find((item) => item.id === abaAtiva)?.label ?? 'Dashboard'
 
@@ -105,8 +108,16 @@ function PainelAdmin({ auth }) {
         )}
 
         {abaAtiva === 'usuarios' && <UsuariosView controller={usuariosController} />}
+        {abaAtiva === 'editais' && (
+          <EditaisView
+            controller={editalIa}
+            disciplinas={controller.disciplinasUnicas}
+            erroPublicacao={controller.erro}
+            carregandoCatalogo={controller.carregando}
+          />
+        )}
 
-        {(abaAtiva === 'editais' || abaAtiva === 'notificacoes') && (
+        {abaAtiva === 'notificacoes' && (
           <div className="bg-bizzu-surface border border-bizzu-border rounded-2xl p-10 text-center">
             <p className="text-lg font-medium text-white mb-2">Módulo em construção</p>
             <p className="text-sm text-neutral-400">
