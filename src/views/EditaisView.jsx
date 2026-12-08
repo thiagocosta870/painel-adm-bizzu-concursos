@@ -1,4 +1,5 @@
 import { CheckCircle2, FileText, LoaderCircle, Plus, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { useRef } from 'react'
 import DateInput from '../components/DateInput.jsx'
 import { chaveMateria } from '../models/materiaModel.js'
 import { AVISO_PDF_GRANDE } from '../services/editalIaService.js'
@@ -10,7 +11,9 @@ export default function EditaisView({ controller, disciplinas, erroPublicacao, c
   const {
     modo, setModo, texto, setTexto, arquivo, selecionarArquivo, cargoAlvo, setCargoAlvo,
     processando, publicando, erro, revisao, setRevisao, idPublicado, processar, publicar, limpar,
+    cargosDisponiveis, mensagemCargo, selecionarCargo,
   } = controller
+  const cargoRef = useRef(null)
 
   function mudarCampo(nome, valor) {
     setRevisao((atual) => ({ ...atual, [nome]: valor }))
@@ -101,6 +104,7 @@ export default function EditaisView({ controller, disciplinas, erroPublicacao, c
           <label className="block text-sm text-neutral-300">
             Cargo específico *
             <input
+              ref={cargoRef}
               required
               value={cargoAlvo}
               disabled={processando}
@@ -116,7 +120,34 @@ export default function EditaisView({ controller, disciplinas, erroPublicacao, c
             />
             <span id="dica-cargo" className="mt-1 block text-xs text-neutral-400">Informe o cargo desejado (ex.: Analista Legislativo - Produtor Multimídia). Obrigatório para garantir a extração correta das matérias.</span>
           </label>
-          {erro && <p role="alert" className="whitespace-pre-wrap wrap-anywhere rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{erro}</p>}
+          {erro && (cargosDisponiveis.length > 0 ? (
+            <section aria-labelledby="titulo-cargos-disponiveis" className="rounded-xl border border-bizzu-yellow/30 bg-bizzu-yellow/5 p-4">
+              <div role="alert">
+                <h3 id="titulo-cargos-disponiveis" className="font-semibold text-bizzu-yellow">Cargo não encontrado no edital.</h3>
+                <p className="mt-1 text-sm text-neutral-300">Clique em um dos cargos encontrados para preencher automaticamente:</p>
+              </div>
+              <ul className="mt-4 max-h-80 space-y-2 overflow-y-auto pr-1">
+                {cargosDisponiveis.map((cargo) => (
+                  <li key={cargo}>
+                    <button
+                      type="button"
+                      disabled={processando}
+                      onClick={() => {
+                        selecionarCargo(cargo)
+                        cargoRef.current?.setCustomValidity('')
+                      }}
+                      className="w-full rounded-lg border border-bizzu-border bg-[#1A1A1A] px-3 py-2.5 text-left text-sm text-neutral-200 transition-colors hover:border-bizzu-yellow hover:text-bizzu-yellow focus-visible:outline-2 focus-visible:outline-bizzu-yellow disabled:opacity-60"
+                    >
+                      {cargo}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : (
+            <p role="alert" className="whitespace-pre-wrap wrap-anywhere rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{erro}</p>
+          ))}
+          {mensagemCargo && <p role="status" className="text-sm text-bizzu-yellow">{mensagemCargo}</p>}
           <button type="submit" disabled={processando || !cargoAlvo.trim() || (modo === 'texto' ? !texto.trim() : !arquivo)} className={botaoAmarelo}>
             {processando ? <LoaderCircle size={18} aria-hidden="true" className="animate-spin" /> : <Sparkles size={18} aria-hidden="true" />}
             {processando ? 'Analisando edital com Gemini...' : 'Processar com IA'}

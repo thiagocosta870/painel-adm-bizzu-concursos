@@ -10,6 +10,9 @@ export function useEditalIaController(criarEdital) {
   const [processando, setProcessando] = useState(false)
   const [publicando, setPublicando] = useState(false)
   const [erro, setErro] = useState(null)
+  const [cargosDisponiveis, setCargosDisponiveis] = useState([])
+  const [codigoErro, setCodigoErro] = useState(null)
+  const [mensagemCargo, setMensagemCargo] = useState(null)
   const [revisao, setRevisao] = useState(null)
   const [idPublicado, setIdPublicado] = useState(null)
   const ocupado = useRef(false)
@@ -17,8 +20,22 @@ export function useEditalIaController(criarEdital) {
 
   useEffect(() => () => requisicao.current?.abort(), [])
 
-  function selecionarArquivo(novoArquivo) {
+  function limparErro() {
     setErro(null)
+    setCargosDisponiveis([])
+    setCodigoErro(null)
+    setMensagemCargo(null)
+  }
+
+  function selecionarCargo(cargo) {
+    if (ocupado.current) return
+    setCargoAlvo(cargo)
+    limparErro()
+    setMensagemCargo('Cargo selecionado — clique em Processar com IA')
+  }
+
+  function selecionarArquivo(novoArquivo) {
+    limparErro()
     setArquivo(null)
     try {
       validarPdf(novoArquivo)
@@ -30,7 +47,7 @@ export function useEditalIaController(criarEdital) {
 
   async function processar() {
     if (ocupado.current) return
-    setErro(null)
+    limparErro()
     if (!cargoAlvo.trim()) {
       setErro('Informe o cargo específico para processar o edital.')
       return
@@ -55,7 +72,11 @@ export function useEditalIaController(criarEdital) {
       const resultado = await extrairEditalComIa({ ...entrada, cargoAlvo: cargoAlvo.trim() }, abortController.signal)
       setRevisao(prepararRevisaoEdital(resultado))
     } catch (falha) {
-      if (falha.name !== 'AbortError') setErro(falha.message)
+      if (falha.name !== 'AbortError') {
+        setErro(falha.message)
+        setCargosDisponiveis(falha.cargosDisponiveis || [])
+        setCodigoErro(falha.codigo ?? null)
+      }
     } finally {
       ocupado.current = false
       setProcessando(false)
@@ -64,7 +85,7 @@ export function useEditalIaController(criarEdital) {
 
   async function publicar() {
     if (ocupado.current || idPublicado !== null) return
-    setErro(null)
+    limparErro()
     try {
       validarRevisaoEdital(revisao)
     } catch (falha) {
@@ -92,11 +113,12 @@ export function useEditalIaController(criarEdital) {
     setCargoAlvo('')
     setRevisao(null)
     setIdPublicado(null)
-    setErro(null)
+    limparErro()
   }
 
   return {
     modo, setModo, texto, setTexto, arquivo, selecionarArquivo, cargoAlvo, setCargoAlvo,
     processando, publicando, erro, revisao, setRevisao, idPublicado, processar, publicar, limpar,
+    cargosDisponiveis, codigoErro, mensagemCargo, selecionarCargo,
   }
 }

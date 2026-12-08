@@ -27,6 +27,31 @@ const errosHttp = {
   429: 'O limite de cota da IA foi atingido. Aguarde e tente novamente.',
 }
 
+function lerCargosDisponiveis(valor, mensagem) {
+  if (Array.isArray(valor)) {
+    const cargos = valor.filter((cargo) => typeof cargo === 'string' && cargo.trim())
+    if (cargos.length) return [...new Set(cargos)]
+  }
+
+  const lista = mensagem.match(/Cargos disponíveis(?: no edital)?\s*:\s*([\s\S]*)/i)?.[1]?.trim()
+  if (!lista) return []
+
+  if (lista.startsWith('[')) {
+    try {
+      const cargos = JSON.parse(lista)
+      if (Array.isArray(cargos)) return [...new Set(cargos.filter((cargo) => typeof cargo === 'string' && cargo.trim()))]
+    } catch {
+      // Respostas antigas também podem conter uma lista textual.
+    }
+  }
+
+  const texto = lista.replace(/\.$/, '')
+  const separador = /[\r\n;]/.test(texto) ? /\r?\n|;/ : /,/
+  return [...new Set(texto.split(separador)
+    .map((cargo) => cargo.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim())
+    .filter(Boolean))]
+}
+
 export async function extrairEditalComIa({ texto, pdfBase64, fileName, cargoAlvo }, signal) {
   if (!cargoAlvo?.trim()) throw new Error('Informe o cargo específico para processar o edital.')
   const usuario = auth?.currentUser
@@ -62,7 +87,7 @@ export async function extrairEditalComIa({ texto, pdfBase64, fileName, cargoAlvo
     dados = null
   }
   if (!resposta.ok) {
-    const mensagens = [dados?.mensagem, dados?.message, dados?.erro, dados?.error, dados?.detalhes, dados?.details]
+    const mensagens = [typeof dados === 'string' ? dados : null, dados?.mensagem, dados?.message, dados?.erro, dados?.error, dados?.detalhes, dados?.details]
       .map((valor) => typeof valor === 'string' ? valor : valor ? JSON.stringify(valor, null, 2) : '')
       .filter((valor) => valor.trim())
     const cargosDisponiveis = dados?.cargosDisponiveis ?? dados?.cargos_disponiveis ?? dados?.availableRoles
@@ -70,7 +95,11 @@ export async function extrairEditalComIa({ texto, pdfBase64, fileName, cargoAlvo
       mensagens.push(`Cargos disponíveis no edital:\n${Array.isArray(cargosDisponiveis) ? cargosDisponiveis.join('\n') : cargosDisponiveis}`)
     }
     const mensagem = [...new Set(mensagens)].join('\n\n')
-    throw new Error(mensagem || conteudo || errosHttp[resposta.status] || `Não foi possível analisar o edital (HTTP ${resposta.status}).`)
+    const falha = new Error(mensagem || conteudo || errosHttp[resposta.status] || `Não foi possível analisar o edital (HTTP ${resposta.status}).`)
+    falha.cargosDisponiveis = lerCargosDisponiveis(cargosDisponiveis, falha.message)
+    falha.codigo = dados?.codigo ?? dados?.code
+    falha.status = resposta.status
+    throw falha
   }
   if (!dados) throw new Error('A API retornou uma resposta inválida. Tente processar o edital novamente.')
   return dados
