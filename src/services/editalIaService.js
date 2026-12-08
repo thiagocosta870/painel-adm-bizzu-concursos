@@ -28,6 +28,7 @@ const errosHttp = {
 }
 
 export async function extrairEditalComIa({ texto, pdfBase64, fileName, cargoAlvo }, signal) {
+  if (!cargoAlvo?.trim()) throw new Error('Informe o cargo específico para processar o edital.')
   const usuario = auth?.currentUser
   if (!usuario) throw new Error('Entre com uma conta administrativa para processar o edital.')
   const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
@@ -45,7 +46,7 @@ export async function extrairEditalComIa({ texto, pdfBase64, fileName, cargoAlvo
     resposta = await fetch(`${baseUrl}/admin/extrair-edital`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ texto, pdfBase64, fileName, cargoAlvo }),
+      body: JSON.stringify({ texto, pdfBase64, fileName, cargoAlvo: cargoAlvo.trim() }),
       signal,
     })
   } catch (erro) {
@@ -53,11 +54,23 @@ export async function extrairEditalComIa({ texto, pdfBase64, fileName, cargoAlvo
     throw new Error('Não foi possível conectar à API. Verifique sua conexão e tente novamente.')
   }
 
-  const dados = await resposta.json().catch(() => null)
+  const conteudo = await resposta.text()
+  let dados
+  try {
+    dados = JSON.parse(conteudo)
+  } catch {
+    dados = null
+  }
   if (!resposta.ok) {
-    const mensagem = [dados?.mensagem, dados?.message, dados?.erro?.message, dados?.erro, dados?.error?.message, dados?.error]
-      .find((valor) => typeof valor === 'string' && valor.trim())
-    throw new Error(mensagem || errosHttp[resposta.status] || `Não foi possível analisar o edital (HTTP ${resposta.status}).`)
+    const mensagens = [dados?.mensagem, dados?.message, dados?.erro, dados?.error, dados?.detalhes, dados?.details]
+      .map((valor) => typeof valor === 'string' ? valor : valor ? JSON.stringify(valor, null, 2) : '')
+      .filter((valor) => valor.trim())
+    const cargosDisponiveis = dados?.cargosDisponiveis ?? dados?.cargos_disponiveis ?? dados?.availableRoles
+    if (cargosDisponiveis) {
+      mensagens.push(`Cargos disponíveis no edital:\n${Array.isArray(cargosDisponiveis) ? cargosDisponiveis.join('\n') : cargosDisponiveis}`)
+    }
+    const mensagem = [...new Set(mensagens)].join('\n\n')
+    throw new Error(mensagem || conteudo || errosHttp[resposta.status] || `Não foi possível analisar o edital (HTTP ${resposta.status}).`)
   }
   if (!dados) throw new Error('A API retornou uma resposta inválida. Tente processar o edital novamente.')
   return dados

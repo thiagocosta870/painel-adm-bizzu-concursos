@@ -99,12 +99,25 @@ export default function EditaisView({ controller, disciplinas, erroPublicacao, c
             )}
           </div>
           <label className="block text-sm text-neutral-300">
-            Cargo específico (opcional)
-            <input value={cargoAlvo} disabled={processando} onChange={(event) => setCargoAlvo(event.target.value)} className={campo} aria-describedby="dica-cargo" />
-            <span id="dica-cargo" className="mt-1 block text-xs text-neutral-400">Útil quando o edital traz vários cargos no mesmo arquivo.</span>
+            Cargo específico *
+            <input
+              required
+              value={cargoAlvo}
+              disabled={processando}
+              onChange={(event) => {
+                event.target.setCustomValidity(event.target.value.trim() ? '' : 'Informe o cargo específico para processar o edital.')
+                setCargoAlvo(event.target.value)
+              }}
+              onInvalid={(event) => {
+                if (!cargoAlvo.trim()) event.target.setCustomValidity('Informe o cargo específico para processar o edital.')
+              }}
+              className={campo}
+              aria-describedby="dica-cargo"
+            />
+            <span id="dica-cargo" className="mt-1 block text-xs text-neutral-400">Informe o cargo desejado (ex.: Analista Legislativo - Produtor Multimídia). Obrigatório para garantir a extração correta das matérias.</span>
           </label>
-          {erro && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{erro}</p>}
-          <button type="submit" disabled={processando} className={botaoAmarelo}>
+          {erro && <p role="alert" className="whitespace-pre-wrap wrap-anywhere rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{erro}</p>}
+          <button type="submit" disabled={processando || !cargoAlvo.trim() || (modo === 'texto' ? !texto.trim() : !arquivo)} className={botaoAmarelo}>
             {processando ? <LoaderCircle size={18} aria-hidden="true" className="animate-spin" /> : <Sparkles size={18} aria-hidden="true" />}
             {processando ? 'Analisando edital com Gemini...' : 'Processar com IA'}
           </button>
@@ -167,7 +180,7 @@ export default function EditaisView({ controller, disciplinas, erroPublicacao, c
         </section>
       </fieldset>
 
-      {erro && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{erro}{erroPublicacao && <span className="mt-1 block">{erroPublicacao}</span>}</p>}
+      {erro && <p role="alert" className="whitespace-pre-wrap wrap-anywhere rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{erro}{erroPublicacao && <span className="mt-1 block">{erroPublicacao}</span>}</p>}
       <footer className="flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-bizzu-border bg-bizzu-surface p-4">
         <button type="button" disabled={publicando} onClick={limpar} className="rounded-xl px-4 py-2 text-sm text-neutral-300 hover:bg-bizzu-surface-hover disabled:opacity-60">Descartar / Novo edital</button>
         <button type="submit" disabled={publicando} className={botaoAmarelo}>

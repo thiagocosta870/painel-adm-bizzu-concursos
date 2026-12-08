@@ -31,6 +31,10 @@ export function useEditalIaController(criarEdital) {
   async function processar() {
     if (ocupado.current) return
     setErro(null)
+    if (!cargoAlvo.trim()) {
+      setErro('Informe o cargo específico para processar o edital.')
+      return
+    }
     if (modo === 'texto' && !texto.trim()) {
       setErro('Cole o texto do edital ou do conteúdo programático para continuar.')
       return
