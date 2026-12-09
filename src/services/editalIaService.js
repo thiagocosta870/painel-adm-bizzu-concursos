@@ -1,4 +1,5 @@
 import { auth } from './firebase.js'
+import { lerCargosDisponiveis } from '../models/editalIaModel.js'
 
 export const LIMITE_PDF_BYTES = 3 * 1024 * 1024
 export const AVISO_PDF_GRANDE = 'O PDF deve ter no máximo 3 MB. Para arquivos maiores, copie e cole o texto do conteúdo programático ou envie só as páginas desse conteúdo.'
@@ -25,31 +26,6 @@ const errosHttp = {
   403: 'Sua conta não tem permissão para extrair editais.',
   413: AVISO_PDF_GRANDE,
   429: 'O limite de cota da IA foi atingido. Aguarde e tente novamente.',
-}
-
-function lerCargosDisponiveis(valor, mensagem) {
-  if (Array.isArray(valor)) {
-    const cargos = valor.filter((cargo) => typeof cargo === 'string' && cargo.trim())
-    if (cargos.length) return [...new Set(cargos)]
-  }
-
-  const lista = mensagem.match(/Cargos disponíveis(?: no edital)?\s*:\s*([\s\S]*)/i)?.[1]?.trim()
-  if (!lista) return []
-
-  if (lista.startsWith('[')) {
-    try {
-      const cargos = JSON.parse(lista)
-      if (Array.isArray(cargos)) return [...new Set(cargos.filter((cargo) => typeof cargo === 'string' && cargo.trim()))]
-    } catch {
-      // Respostas antigas também podem conter uma lista textual.
-    }
-  }
-
-  const texto = lista.replace(/\.$/, '')
-  const separador = /[\r\n;]/.test(texto) ? /\r?\n|;/ : /,/
-  return [...new Set(texto.split(separador)
-    .map((cargo) => cargo.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim())
-    .filter(Boolean))]
 }
 
 export function extrairEditalComIa({ texto, pdfBase64, fileName, cargoAlvo }, signal) {
@@ -98,13 +74,16 @@ async function chamarIa(rota, entrada, signal) {
     const mensagens = [typeof dados === 'string' ? dados : null, dados?.mensagem, dados?.message, dados?.erro, dados?.error, dados?.detalhes, dados?.details]
       .map((valor) => typeof valor === 'string' ? valor : valor ? JSON.stringify(valor, null, 2) : '')
       .filter((valor) => valor.trim())
-    const cargosDisponiveis = dados?.cargosDisponiveis ?? dados?.cargos_disponiveis ?? dados?.availableRoles
-    if (cargosDisponiveis) {
-      mensagens.push(`Cargos disponíveis no edital:\n${Array.isArray(cargosDisponiveis) ? cargosDisponiveis.join('\n') : cargosDisponiveis}`)
-    }
     const mensagem = [...new Set(mensagens)].join('\n\n')
-    const falha = new Error(mensagem || conteudo || errosHttp[resposta.status] || `Não foi possível analisar o edital (HTTP ${resposta.status}).`)
-    falha.cargosDisponiveis = lerCargosDisponiveis(cargosDisponiveis, falha.message)
+    const cargosDisponiveis = lerCargosDisponiveis(
+      dados?.cargosDisponiveis ?? dados?.cargos_disponiveis ?? dados?.availableRoles,
+      mensagem || conteudo,
+    )
+    const descricao = cargosDisponiveis.length
+      ? mensagem.replace(/\s*Cargos dispon[ií]veis(?: no edital)?\s*:[\s\S]*$/i, '').trim() || 'Cargo não encontrado. Selecione os cargos disponíveis abaixo.'
+      : mensagem || conteudo || errosHttp[resposta.status] || `Não foi possível analisar o edital (HTTP ${resposta.status}).`
+    const falha = new Error(descricao)
+    falha.cargosDisponiveis = cargosDisponiveis
     falha.codigo = dados?.codigo ?? dados?.code
     falha.status = resposta.status
     throw falha

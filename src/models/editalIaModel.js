@@ -24,6 +24,47 @@ export function prepararCargos(resposta) {
   return [...cargos.values()]
 }
 
+export function lerCargosDisponiveis(valor, mensagem = '') {
+  if (Array.isArray(valor)) {
+    const cargos = prepararCargos(valor).map((cargo) => cargo.nome)
+    if (cargos.length) return cargos
+  }
+
+  const lista = mensagem.match(/Cargos dispon[ií]veis(?: no edital)?\s*:\s*([\s\S]*)/i)?.[1]?.trim()
+  if (!lista) return []
+  if (lista.startsWith('[')) {
+    try {
+      const cargos = JSON.parse(lista)
+      if (Array.isArray(cargos)) return prepararCargos(cargos).map((cargo) => cargo.nome)
+    } catch {
+      // APIs antigas podem retornar a lista como linhas de texto.
+    }
+  }
+
+  const texto = lista.replace(/\.$/, '')
+  const separador = /[\r\n;]/.test(texto) ? /\r?\n|\r|;/ : /,/
+  return prepararCargos(texto.split(separador)
+    .map((cargo) => cargo.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim().replace(/^["']|["']$/g, '')))
+    .map((cargo) => cargo.nome)
+}
+
+export function temMaterias(edital) {
+  return Array.isArray(edital?.materias) && edital.materias.length > 0
+}
+
+export function encontrarTrabalhoCargo(trabalhos, nome) {
+  const chave = chaveCargo(nome)
+  return trabalhos.find((cargo) => chaveCargo(cargo.nome) === chave
+    || (cargo.revisao?.cargo && chaveCargo(cargo.revisao.cargo) === chave))
+}
+
+export function criarTrabalhoCargo(cargo) {
+  return {
+    ...cargo, status: 'fila', revisao: null, idPublicado: null, erro: null, erroPublicacao: null,
+    cargosDisponiveis: [], sugestoesSelecionadas: [],
+  }
+}
+
 export function prepararRevisaoEdital(resposta) {
   const dados = resposta.edital ?? resposta.dados ?? resposta.data ?? resposta.resultado ?? resposta
   if (!dados || !Array.isArray(dados.materias)) {

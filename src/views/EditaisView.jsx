@@ -1,8 +1,9 @@
-import { CheckCircle2, LoaderCircle, Plus, Trash2, X } from 'lucide-react'
+import { CheckCircle2, LoaderCircle, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import DateInput from '../components/DateInput.jsx'
 import EntradaEditalIa from '../components/EntradaEditalIa.jsx'
 import FilaCargosIa from '../components/FilaCargosIa.jsx'
 import { chaveMateria } from '../models/materiaModel.js'
+import { temMaterias } from '../models/editalIaModel.js'
 
 const campo = 'mt-1 w-full rounded-xl border border-bizzu-border bg-bizzu-bg px-3 py-2.5 text-sm text-white focus:border-bizzu-yellow focus:outline-none disabled:opacity-60'
 const botaoAmarelo = 'inline-flex items-center justify-center gap-2 rounded-xl bg-bizzu-yellow px-5 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-bizzu-yellow-hover disabled:cursor-not-allowed disabled:opacity-60'
@@ -11,7 +12,7 @@ export default function EditaisView({ controller, disciplinas, erroPublicacao, c
   const {
     processando, publicando, revisao, setRevisao, idPublicado, publicar, publicarTodos, limpar,
     trabalhos, cargoAtivo, setCargoAtivo, totalPendentes, erroCargoPublicacao,
-    progressoPublicacao, resumoPublicacao,
+    progressoPublicacao, resumoPublicacao, totalSemMaterias, reprocessarCargo,
   } = controller
   const bloqueado = processando || publicando
   const multiplo = trabalhos.length > 1
@@ -44,25 +45,29 @@ export default function EditaisView({ controller, disciplinas, erroPublicacao, c
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      {(multiplo || processando || !revisao) && <FilaCargosIa controller={controller} />}
+      {(multiplo || processando || !revisao || !temMaterias(revisao)) && <FilaCargosIa controller={controller} />}
       {multiplo && trabalhos.some((cargo) => cargo.revisao) && (
         <nav aria-label="Selecionar cargo para revisão" className="flex flex-wrap gap-2">
           {trabalhos.filter((cargo) => cargo.revisao).map((cargo) => (
-            <button key={cargo.id} type="button" aria-pressed={cargoAtivo === cargo.id} onClick={() => setCargoAtivo(cargo.id)} className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-left text-sm transition-colors ${cargoAtivo === cargo.id ? 'border-bizzu-yellow bg-bizzu-yellow/10 text-bizzu-yellow' : 'border-bizzu-border bg-bizzu-surface text-neutral-300 hover:bg-bizzu-surface-hover'}`}>
-              <span className="wrap-anywhere">{cargo.revisao.cargo || cargo.nome}</span>
-              {cargo.idPublicado !== null ? <span className="text-xs text-emerald-400">Publicado</span> : cargo.erroPublicacao ? <span className="text-xs text-red-300">Erro ao publicar</span> : <CheckCircle2 size={16} aria-label="Extração pronta" className="shrink-0 text-emerald-400" />}
-            </button>
+            <div key={cargo.id} className="flex flex-wrap items-center gap-1">
+              <button type="button" aria-pressed={cargoAtivo === cargo.id} onClick={() => setCargoAtivo(cargo.id)} className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-left text-sm transition-colors ${cargoAtivo === cargo.id ? 'border-bizzu-yellow bg-bizzu-yellow/10 text-bizzu-yellow' : 'border-bizzu-border bg-bizzu-surface text-neutral-300 hover:bg-bizzu-surface-hover'}`}>
+                <span className="wrap-anywhere">{cargo.revisao.cargo || cargo.nome}</span>
+                {cargo.idPublicado !== null ? <span className="text-xs text-emerald-400">Publicado</span> : !temMaterias(cargo.revisao) ? <span className="rounded-full bg-bizzu-yellow/10 px-2 py-0.5 text-xs text-bizzu-yellow">0 matérias</span> : cargo.erroPublicacao ? <span className="text-xs text-red-300">Erro ao publicar</span> : <CheckCircle2 size={16} aria-label="Extração pronta" className="shrink-0 text-emerald-400" />}
+              </button>
+              {!temMaterias(cargo.revisao) && <button type="button" disabled={bloqueado} onClick={() => reprocessarCargo(cargo.id)} aria-label={`Reprocessar este cargo: ${cargo.nome}`} className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-xs text-bizzu-yellow hover:bg-bizzu-yellow/10 disabled:opacity-60"><RefreshCw size={14} aria-hidden="true" />Reprocessar este cargo</button>}
+            </div>
           ))}
         </nav>
       )}
 
+      {totalSemMaterias > 0 && <p role="status" className="rounded-xl border border-bizzu-yellow/30 bg-bizzu-yellow/10 p-4 text-sm text-bizzu-yellow">{totalSemMaterias} cargo(s) com 0 matérias serão ignorados na publicação em lote. Adicione matérias ou reprocesse esses cargos antes de publicar.</p>}
       {progressoPublicacao && (
         <div role="status" className="space-y-3 rounded-xl border border-bizzu-yellow/30 bg-bizzu-yellow/10 p-4 text-sm text-bizzu-yellow">
           <p className="flex items-center gap-2"><LoaderCircle size={18} aria-hidden="true" className="shrink-0 animate-spin" />Publicando cargo {progressoPublicacao.atual} de {progressoPublicacao.total}: {progressoPublicacao.nome}...</p>
           <progress aria-label="Progresso de publicação" value={progressoPublicacao.atual - 1} max={progressoPublicacao.total} className="h-2 w-full accent-bizzu-yellow" />
         </div>
       )}
-      {resumoPublicacao && <p role="status" className="rounded-xl border border-bizzu-yellow/30 bg-bizzu-surface p-4 text-sm text-neutral-200">Publicação concluída: {resumoPublicacao.sucesso} de {resumoPublicacao.total} cargos cadastrados com sucesso. {resumoPublicacao.falhas > 0 ? `${resumoPublicacao.falhas} com erro; revise os cargos indicados e tente novamente.` : 'Todos os cargos desta publicação foram cadastrados.'}</p>}
+      {resumoPublicacao && <p role="status" className="rounded-xl border border-bizzu-yellow/30 bg-bizzu-surface p-4 text-sm text-neutral-200">Publicação concluída: {resumoPublicacao.sucesso} de {resumoPublicacao.total} cargos cadastrados com sucesso. {resumoPublicacao.falhas > 0 ? `${resumoPublicacao.falhas} com erro; revise os cargos indicados e tente novamente.` : resumoPublicacao.total > 0 ? 'Todos os cargos válidos desta publicação foram cadastrados.' : ''}{resumoPublicacao.ignorados > 0 && <span className="mt-1 block text-bizzu-yellow">{resumoPublicacao.ignorados} cargo(s) ignorados por estarem sem matérias.</span>}</p>}
 
       {revisao ? (
         <form onSubmit={(event) => { event.preventDefault(); void publicar() }} className="space-y-5">
@@ -117,7 +122,7 @@ export default function EditaisView({ controller, disciplinas, erroPublicacao, c
           {erroCargoPublicacao && <p role="alert" className="whitespace-pre-wrap wrap-anywhere rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{erroCargoPublicacao}{erroPublicacao && <span className="mt-1 block">{erroPublicacao}</span>}</p>}
           <footer className="flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-bizzu-border bg-bizzu-surface p-4">
             <button type="button" disabled={bloqueado} onClick={limpar} className="rounded-xl px-4 py-2 text-sm text-neutral-300 hover:bg-bizzu-surface-hover disabled:opacity-60">Descartar / Novo edital</button>
-            <button type="submit" disabled={bloqueado || idPublicado !== null} className={botaoAmarelo}>
+            <button type="submit" disabled={bloqueado || idPublicado !== null || !temMaterias(revisao)} className={botaoAmarelo}>
               {publicando && <LoaderCircle size={16} aria-hidden="true" className="animate-spin" />}
               {idPublicado !== null ? 'Publicado' : publicando ? 'Publicando...' : multiplo ? 'Publicar este cargo' : 'Publicar concurso no Firestore'}
             </button>

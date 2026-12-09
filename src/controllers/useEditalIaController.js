@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { extrairCargosComIa, extrairEditalComIa, lerPdfBase64, validarPdf } from '../services/editalIaService.js'
-import { chaveCargo, prepararCargos, prepararRevisaoEdital, validarRevisaoEdital } from '../models/editalIaModel.js'
+import {
+  chaveCargo, criarTrabalhoCargo, encontrarTrabalhoCargo, lerCargosDisponiveis,
+  prepararCargos, prepararRevisaoEdital, temMaterias, validarRevisaoEdital,
+} from '../models/editalIaModel.js'
 
 export function useEditalIaController(criarEdital) {
   const [modo, definirModo] = useState('texto')
@@ -170,7 +173,10 @@ export function useEditalIaController(criarEdital) {
       for (const [indice, cargo] of fila.entries()) {
         if (abortController.signal.aborted) break
         setProgressoFila({ atual: indice + 1, total: fila.length, nome: cargo.nome })
-        atualizarTrabalho(cargo.id, { status: 'processando', erro: null })
+        atualizarTrabalho(cargo.id, {
+          status: 'processando', erro: null, erroPublicacao: null,
+          cargosDisponiveis: [], sugestoesSelecionadas: [],
+        })
         try {
           // Aguarda a resposta de um cargo antes de iniciar a próxima requisição.
           const resultado = await extrairEditalComIa({ ...dadosEntrada, cargoAlvo: cargo.nome }, abortController.signal)
@@ -178,11 +184,17 @@ export function useEditalIaController(criarEdital) {
           const revisao = prepararRevisaoEdital(resultado)
           if (!revisao.cargo.trim()) revisao.cargo = cargo.nome
           if (!revisao.nivel.trim()) revisao.nivel = cargo.nivel
-          atualizarTrabalho(cargo.id, { status: 'pronto', revisao })
+          atualizarTrabalho(cargo.id, { status: temMaterias(revisao) ? 'pronto' : 'sem-materias', revisao })
           setCargoAtivo((atual) => atual ?? cargo.id)
         } catch (falha) {
           if (abortController.signal.aborted) break
-          atualizarTrabalho(cargo.id, { status: 'erro', erro: falha.message })
+          const cargosDisponiveis = prepararCargos(lerCargosDisponiveis(falha.cargosDisponiveis, falha.message))
+          atualizarTrabalho(cargo.id, {
+            status: 'erro', erro: falha.message, cargosDisponiveis,
+            sugestoesSelecionadas: cargosDisponiveis
+              .filter((sugestao) => !encontrarTrabalhoCargo(trabalhosRef.current, sugestao.nome))
+              .map((sugestao) => sugestao.id),
+          })
         }
       }
     } catch (falha) {
@@ -200,9 +212,7 @@ export function useEditalIaController(criarEdital) {
 
   function processar() {
     if (ocupado.current || detectando || trabalhosRef.current.length) return
-    const fila = cargos.filter((cargo) => cargo.selecionado).map((cargo) => ({
-      ...cargo, status: 'fila', revisao: null, idPublicado: null, erro: null, erroPublicacao: null,
-    }))
+    const fila = cargos.filter((cargo) => cargo.selecionado).map(criarTrabalhoCargo)
     if (!fila.length) return
     atualizarTrabalhos(() => fila)
     setCargoAtivo(null)
@@ -216,18 +226,77 @@ export function useEditalIaController(criarEdital) {
     void executarFila([cargo])
   }
 
+  function selecionarSugestao(id, idSugestao) {
+    if (ocupado.current) return
+    atualizarTrabalhos((atuais) => atuais.map((cargo) => cargo.id === id
+      ? {
+          ...cargo,
+          sugestoesSelecionadas: cargo.sugestoesSelecionadas.includes(idSugestao)
+            ? cargo.sugestoesSelecionadas.filter((chave) => chave !== idSugestao)
+            : [...cargo.sugestoesSelecionadas, idSugestao],
+        }
+      : cargo))
+  }
+
+  function selecionarSugestoesNovas(id, limparSelecao = false) {
+    if (ocupado.current) return
+    atualizarTrabalhos((atuais) => atuais.map((cargo) => cargo.id === id
+      ? {
+          ...cargo,
+          sugestoesSelecionadas: limparSelecao ? [] : cargo.cargosDisponiveis
+            .filter((sugestao) => !encontrarTrabalhoCargo(atuais, sugestao.nome))
+            .map((sugestao) => sugestao.id),
+        }
+      : cargo))
+  }
+
+  function processarSugestoes(id) {
+    if (ocupado.current || detectando) return
+    const origem = trabalhosRef.current.find((cargo) => cargo.id === id && cargo.status === 'erro')
+    if (!origem) return
+    const selecionadas = origem.cargosDisponiveis.filter((cargo) => origem.sugestoesSelecionadas.includes(cargo.id))
+    if (!selecionadas.length) return
+    const restantes = trabalhosRef.current.filter((cargo) => cargo.id !== id)
+    const fila = []
+    for (const sugestao of selecionadas) {
+      // Confere a fila atual também no clique de outro card de erro.
+      if (encontrarTrabalhoCargo([...restantes, ...fila], sugestao.nome)) continue
+      fila.push(criarTrabalhoCargo(sugestao))
+    }
+    const novosTrabalhos = [...restantes, ...fila]
+    atualizarTrabalhos(() => novosTrabalhos)
+    setCargoAtivo((atual) => novosTrabalhos.some((cargo) => cargo.id === atual)
+      ? atual : novosTrabalhos.find((cargo) => cargo.revisao)?.id ?? null)
+    setResumoPublicacao(null)
+    void executarFila(fila)
+  }
+
+  function reprocessarCargo(id) {
+    const cargo = trabalhosRef.current.find((item) => item.id === id)
+    if (!cargo?.revisao || temMaterias(cargo.revisao) || cargo.idPublicado !== null) return
+    setResumoPublicacao(null)
+    void executarFila([cargo])
+  }
+
   function setRevisao(alterar) {
     if (ocupado.current) return
-    atualizarTrabalhos((atuais) => atuais.map((item) => item.id === cargoAtivo && item.idPublicado === null
-      ? { ...item, revisao: alterar(item.revisao), erroPublicacao: null }
-      : item))
+    atualizarTrabalhos((atuais) => atuais.map((item) => {
+      if (item.id !== cargoAtivo || item.idPublicado !== null) return item
+      const revisao = alterar(item.revisao)
+      return { ...item, revisao, status: temMaterias(revisao) ? 'pronto' : 'sem-materias', erroPublicacao: null }
+    }))
     setResumoPublicacao(null)
   }
 
   async function publicarCargos(ids) {
     if (ocupado.current || detectando) return
-    const pendentes = trabalhosRef.current.filter((item) => ids.includes(item.id) && item.revisao && item.idPublicado === null)
-    if (!pendentes.length) return
+    const candidatos = trabalhosRef.current.filter((item) => ids.includes(item.id) && item.revisao && item.idPublicado === null)
+    const pendentes = candidatos.filter((item) => temMaterias(item.revisao))
+    const ignorados = candidatos.length - pendentes.length
+    if (!pendentes.length) {
+      if (ignorados) setResumoPublicacao({ sucesso: 0, falhas: 0, total: 0, ignorados })
+      return
+    }
     ocupado.current = true
     setPublicando(true)
     setErro(null)
@@ -251,7 +320,7 @@ export function useEditalIaController(criarEdital) {
           falhas += 1
         }
       }
-      if (montado.current) setResumoPublicacao({ sucesso, falhas, total: pendentes.length })
+      if (montado.current) setResumoPublicacao({ sucesso, falhas, total: pendentes.length, ignorados })
     } finally {
       ocupado.current = false
       if (montado.current) {
@@ -291,7 +360,9 @@ export function useEditalIaController(criarEdital) {
     erroCargoPublicacao: trabalhoAtivo?.erroPublicacao ?? null,
     progressoFila, progressoPublicacao, resumoPublicacao,
     totalSelecionados: cargos.filter((cargo) => cargo.selecionado).length,
-    totalPendentes: trabalhos.filter((cargo) => cargo.revisao && cargo.idPublicado === null).length,
-    processar, tentarNovamente, publicar, publicarTodos, limpar,
+    totalPendentes: trabalhos.filter((cargo) => temMaterias(cargo.revisao) && cargo.idPublicado === null).length,
+    totalSemMaterias: trabalhos.filter((cargo) => cargo.revisao && !temMaterias(cargo.revisao) && cargo.idPublicado === null).length,
+    processar, tentarNovamente, reprocessarCargo, selecionarSugestao, selecionarSugestoesNovas,
+    processarSugestoes, publicar, publicarTodos, limpar,
   }
 }
