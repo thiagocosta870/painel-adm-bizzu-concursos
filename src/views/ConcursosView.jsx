@@ -1,9 +1,4 @@
 import {
-  Trophy,
-  Users,
-  BookOpen,
-  ListChecks,
-  Bell,
   Search,
   CheckCircle2,
   Clock,
@@ -16,13 +11,10 @@ import {
   Download,
 } from 'lucide-react'
 import { useState } from 'react'
-import CardResumo from '../components/CardResumo.jsx'
 import MateriaAssuntosModal from '../components/MateriaAssuntosModal.jsx'
 
 export function ConcursosView({
-  mostrarResumo,
   editais,
-  resumo,
   carregando,
   erro,
   busca,
@@ -30,9 +22,6 @@ export function ConcursosView({
   editalSelecionado,
   onSelecionarEdital,
   onRecarregar,
-  totalUsuarios,
-  carregandoUsuarios,
-  erroUsuarios,
   totalEditais,
   salvando,
   migrando,
@@ -54,41 +43,6 @@ export function ConcursosView({
 
   return (
     <>
-      {mostrarResumo && (
-        <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-8">
-          <CardResumo
-            titulo="Editais no Firestore"
-            valor={carregando ? '...' : resumo.totalEditais}
-            detalhe={`${resumo.editaisAtivos} com prova futura`}
-            icone={Trophy}
-          />
-          <CardResumo
-            titulo="Disciplinas Únicas"
-            valor={carregando ? '...' : resumo.totalMaterias}
-            detalhe="Matérias cadastradas"
-            icone={BookOpen}
-          />
-          <CardResumo
-            titulo="Assuntos Mapeados"
-            valor={carregando ? '...' : resumo.totalAssuntos}
-            detalhe="Total somado nos editais"
-            icone={ListChecks}
-          />
-          <CardResumo
-            titulo="Disparo Diário"
-            valor="05:00"
-            detalhe="Cloud Scheduler ativo"
-            icone={Bell}
-          />
-          <CardResumo
-            titulo="Usuários Cadastrados"
-            valor={carregandoUsuarios ? '…' : erroUsuarios ? '—' : totalUsuarios}
-            detalhe={erroUsuarios ? 'Consulte a aba Usuários' : 'Total no Firestore'}
-            icone={Users}
-          />
-        </section>
-      )}
-
       {mensagemSucesso && <p role="status" className="mb-4 rounded-xl bg-emerald-500/10 p-4 text-sm text-emerald-300">{mensagemSucesso}</p>}
       {erro && (
         <div className="mb-6 bg-red-500/10 border border-red-500/30 rounded-2xl p-5 flex items-center justify-between gap-4">

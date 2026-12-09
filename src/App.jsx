@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { LoaderCircle, Plus } from 'lucide-react'
 import { Sidebar } from './components/Sidebar.jsx'
 import { MENU_ITENS } from './models/navegacaoModel.js'
@@ -8,6 +8,7 @@ import { useAuthController } from './controllers/useAuthController.js'
 import { useEditaisController } from './controllers/useEditaisController.js'
 import { useEditalIaController } from './controllers/useEditalIaController.js'
 import { useNotificacoesController } from './controllers/useNotificacoesController.js'
+import { useDashboardController } from './controllers/useDashboardController.js'
 import { useUsuariosController } from './controllers/useUsuariosController.js'
 import { ConcursosView } from './views/ConcursosView.jsx'
 import { DisciplinasView } from './views/DisciplinasView.jsx'
@@ -15,6 +16,8 @@ import LoginView from './views/LoginView.jsx'
 import UsuariosView from './views/UsuariosView.jsx'
 import EditaisView from './views/EditaisView.jsx'
 import NotificacoesView from './views/NotificacoesView.jsx'
+
+const DashboardView = lazy(() => import('./views/DashboardView.jsx'))
 
 export default function App() {
   const auth = useAuthController()
@@ -45,6 +48,7 @@ function PainelAdmin({ auth }) {
   const editalIa = useEditalIaController(controller.criarEdital)
   const usuariosController = useUsuariosController(Boolean(auth.usuario))
   const notificacoes = useNotificacoesController(abaAtiva === 'notificacoes')
+  const dashboard = useDashboardController(abaAtiva === 'dashboard')
   const tituloAtual = MENU_ITENS.find((item) => item.id === abaAtiva)?.label ?? 'Dashboard'
 
   return (
@@ -65,19 +69,23 @@ function PainelAdmin({ auth }) {
               Gerencie os concursos, editais e alunos do Bizzu Concursos.
             </p>
           </div>
-          <button type="button" onClick={() => setFormulario({ modo: 'criar' })} className="inline-flex items-center gap-2 bg-bizzu-yellow hover:bg-bizzu-yellow-hover text-black font-semibold px-5 py-2.5 rounded-xl transition-colors cursor-pointer">
+          {abaAtiva !== 'dashboard' && <button type="button" onClick={() => setFormulario({ modo: 'criar' })} className="inline-flex items-center gap-2 bg-bizzu-yellow hover:bg-bizzu-yellow-hover text-black font-semibold px-5 py-2.5 rounded-xl transition-colors cursor-pointer">
             <Plus size={18} />
             <span>Novo Concurso</span>
-          </button>
+          </button>}
         </header>
 
         {auth.erroAuth && <p role="alert" className="mb-4 text-sm text-red-300">{auth.erroAuth}</p>}
 
-        {(abaAtiva === 'dashboard' || abaAtiva === 'concursos') && (
+        {abaAtiva === 'dashboard' && (
+          <Suspense fallback={<p role="status" className="motion-safe:animate-pulse text-neutral-400">Carregando Dashboard...</p>}>
+            <DashboardView controller={dashboard} concursos={controller} usuarios={usuariosController} onNavigate={setAbaAtiva} />
+          </Suspense>
+        )}
+
+        {abaAtiva === 'concursos' && (
           <ConcursosView
-            mostrarResumo={abaAtiva === 'dashboard'}
             editais={controller.editais}
-            resumo={controller.resumo}
             carregando={controller.carregando}
             erro={controller.erro}
             busca={controller.busca}
@@ -85,9 +93,6 @@ function PainelAdmin({ auth }) {
             editalSelecionado={controller.editalSelecionado}
             onSelecionarEdital={controller.setEditalSelecionado}
             onRecarregar={controller.recarregar}
-            totalUsuarios={usuariosController.resumoUsuarios.total}
-            carregandoUsuarios={usuariosController.carregando}
-            erroUsuarios={usuariosController.erro}
             totalEditais={controller.totalEditais}
             salvando={controller.salvando}
             migrando={controller.migrando}

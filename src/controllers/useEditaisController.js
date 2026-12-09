@@ -51,6 +51,8 @@ export function useEditaisController(habilitado) {
   const resumo = useMemo(() => ({
     totalEditais: lista.length,
     editaisAtivos: lista.filter((edital) => edital.status === 'Ativo').length,
+    editaisEncerrados: lista.filter((edital) => edital.status === 'Encerrado').length,
+    editaisSemData: lista.filter((edital) => edital.status === 'Sem data').length,
     totalMaterias: disciplinasUnicas.length,
     totalAssuntos: lista.reduce((soma, edital) => soma + edital.totalAssuntos, 0),
   }), [lista, disciplinasUnicas])
