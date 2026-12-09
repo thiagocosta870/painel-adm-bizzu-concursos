@@ -79,8 +79,39 @@ export function encontrarTrabalhoCargo(trabalhos, nome) {
 export function criarTrabalhoCargo(cargo) {
   return {
     ...cargo, status: 'fila', revisao: null, idPublicado: null, erro: null, erroPublicacao: null,
-    cargosDisponiveis: [], sugestoesSelecionadas: [],
+    cargosDisponiveis: [],
   }
+}
+
+export function dividirLotes(cargos) {
+  const lotes = []
+  for (let indice = 0; indice < cargos.length; indice += 4) lotes.push(cargos.slice(indice, indice + 4))
+  return lotes
+}
+
+export function resultadosLote(resposta, cargos) {
+  const dados = resposta?.dados ?? resposta?.data ?? resposta?.resultado ?? resposta
+  const lista = Array.isArray(dados) ? dados : dados?.resultados ?? dados?.editais
+  if (!Array.isArray(lista)) throw new Error('A API não retornou resultados individuais para o lote.')
+  return cargos.map((cargo, indice) => {
+    const item = lista.find((resultado) => {
+      const nome = resultado?.cargoAlvo ?? resultado?.cargo ?? resultado?.nome ?? resultado?.edital?.cargo
+      return typeof nome === 'string' && chaveCargo(nome) === chaveCargo(cargo.nome)
+    }) ?? (lista.length === cargos.length ? lista[indice] : null)
+    if (!item) return { erro: 'A API não retornou este cargo no lote.', cargosDisponiveis: [] }
+    const erro = item.erro ?? item.error
+    if (erro || item.status === 'erro' || item.sucesso === false) {
+      return {
+        erro: typeof erro === 'string' ? erro : erro?.mensagem ?? erro?.message ?? item.mensagem ?? 'Não foi possível extrair este cargo.',
+        cargosDisponiveis: lerCargosDisponiveis(item.cargosDisponiveis ?? erro?.cargosDisponiveis, typeof erro === 'string' ? erro : item.mensagem),
+      }
+    }
+    try {
+      return { revisao: prepararRevisaoEdital(item.edital ?? item.dados ?? item) }
+    } catch (falha) {
+      return { erro: falha.message, cargosDisponiveis: [] }
+    }
+  })
 }
 
 export function prepararRevisaoEdital(resposta) {

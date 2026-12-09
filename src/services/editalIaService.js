@@ -33,6 +33,13 @@ export function extrairEditalComIa({ texto, pdfBase64, fileName, cargoAlvo }, si
   return chamarIa('extrair-edital', { texto, pdfBase64, fileName, cargoAlvo: cargoAlvo.trim() }, signal)
 }
 
+export function extrairEditaisLoteComIa({ texto, pdfBase64, fileName, cargos }, signal) {
+  if (!Array.isArray(cargos) || cargos.length < 1 || cargos.length > 4 || cargos.some((cargo) => typeof cargo !== 'string' || !cargo.trim())) {
+    throw new Error('Selecione de 1 a 4 cargos válidos para a extração em lote.')
+  }
+  return chamarIa('extrair-editais-lote', { texto, pdfBase64, fileName, cargos: cargos.map((cargo) => cargo.trim()) }, signal)
+}
+
 export function extrairCargosComIa({ texto, pdfBase64, fileName }, signal) {
   return chamarIa('extrair-cargos', { texto, pdfBase64, fileName }, signal)
 }
