@@ -52,8 +52,16 @@ function lerCargosDisponiveis(valor, mensagem) {
     .filter(Boolean))]
 }
 
-export async function extrairEditalComIa({ texto, pdfBase64, fileName, cargoAlvo }, signal) {
+export function extrairEditalComIa({ texto, pdfBase64, fileName, cargoAlvo }, signal) {
   if (!cargoAlvo?.trim()) throw new Error('Informe o cargo específico para processar o edital.')
+  return chamarIa('extrair-edital', { texto, pdfBase64, fileName, cargoAlvo: cargoAlvo.trim() }, signal)
+}
+
+export function extrairCargosComIa({ texto, pdfBase64, fileName }, signal) {
+  return chamarIa('extrair-cargos', { texto, pdfBase64, fileName }, signal)
+}
+
+async function chamarIa(rota, entrada, signal) {
   const usuario = auth?.currentUser
   if (!usuario) throw new Error('Entre com uma conta administrativa para processar o edital.')
   const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
@@ -68,10 +76,10 @@ export async function extrairEditalComIa({ texto, pdfBase64, fileName, cargoAlvo
 
   let resposta
   try {
-    resposta = await fetch(`${baseUrl}/admin/extrair-edital`, {
+    resposta = await fetch(`${baseUrl}/admin/${rota}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ texto, pdfBase64, fileName, cargoAlvo: cargoAlvo.trim() }),
+      body: JSON.stringify(entrada),
       signal,
     })
   } catch (erro) {

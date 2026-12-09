@@ -1,124 +1,297 @@
 import { useEffect, useRef, useState } from 'react'
-import { extrairEditalComIa, lerPdfBase64, validarPdf } from '../services/editalIaService.js'
-import { prepararRevisaoEdital, validarRevisaoEdital } from '../models/editalIaModel.js'
+import { extrairCargosComIa, extrairEditalComIa, lerPdfBase64, validarPdf } from '../services/editalIaService.js'
+import { chaveCargo, prepararCargos, prepararRevisaoEdital, validarRevisaoEdital } from '../models/editalIaModel.js'
 
 export function useEditalIaController(criarEdital) {
-  const [modo, setModo] = useState('texto')
-  const [texto, setTexto] = useState('')
+  const [modo, definirModo] = useState('texto')
+  const [texto, definirTexto] = useState('')
   const [arquivo, setArquivo] = useState(null)
-  const [cargoAlvo, setCargoAlvo] = useState('')
+  const [cargoManual, setCargoManual] = useState('')
+  const [cargos, setCargos] = useState([])
+  const [detectando, setDetectando] = useState(false)
+  const [deteccaoConcluida, setDeteccaoConcluida] = useState(false)
   const [processando, setProcessando] = useState(false)
   const [publicando, setPublicando] = useState(false)
   const [erro, setErro] = useState(null)
-  const [cargosDisponiveis, setCargosDisponiveis] = useState([])
-  const [codigoErro, setCodigoErro] = useState(null)
-  const [mensagemCargo, setMensagemCargo] = useState(null)
-  const [revisao, setRevisao] = useState(null)
-  const [idPublicado, setIdPublicado] = useState(null)
+  const [trabalhos, definirTrabalhos] = useState([])
+  const [cargoAtivo, setCargoAtivo] = useState(null)
+  const [progressoFila, setProgressoFila] = useState(null)
+  const [progressoPublicacao, setProgressoPublicacao] = useState(null)
+  const [resumoPublicacao, setResumoPublicacao] = useState(null)
+  const trabalhosRef = useRef([])
   const ocupado = useRef(false)
+  const analise = useRef(null)
   const requisicao = useRef(null)
+  const entrada = useRef(null)
+  const montado = useRef(true)
 
-  useEffect(() => () => requisicao.current?.abort(), [])
+  useEffect(() => {
+    montado.current = true
+    return () => {
+      montado.current = false
+      analise.current?.abort()
+      requisicao.current?.abort()
+    }
+  }, [])
 
-  function limparErro() {
-    setErro(null)
-    setCargosDisponiveis([])
-    setCodigoErro(null)
-    setMensagemCargo(null)
+  // A referência é atualizada antes do render para bloquear publicações duplicadas.
+  function atualizarTrabalhos(alterar) {
+    if (!montado.current) return
+    trabalhosRef.current = alterar(trabalhosRef.current)
+    definirTrabalhos(trabalhosRef.current)
   }
 
-  function selecionarCargo(cargo) {
+  function atualizarTrabalho(id, campos) {
+    atualizarTrabalhos((atuais) => atuais.map((item) => item.id === id ? { ...item, ...campos } : item))
+  }
+
+  function cancelarDeteccao() {
+    analise.current?.abort()
+    analise.current = null
+    setDetectando(false)
+  }
+
+  function invalidarEntrada() {
+    cancelarDeteccao()
+    entrada.current = null
+    setCargos([])
+    setDeteccaoConcluida(false)
+    setErro(null)
+  }
+
+  function setModo(novoModo) {
+    if (ocupado.current || novoModo === modo) return
+    invalidarEntrada()
+    setArquivo(null)
+    definirModo(novoModo)
+  }
+
+  function setTexto(novoTexto) {
     if (ocupado.current) return
-    setCargoAlvo(cargo)
-    limparErro()
-    setMensagemCargo('Cargo selecionado — clique em Processar com IA')
+    invalidarEntrada()
+    definirTexto(novoTexto)
+  }
+
+  async function prepararEntrada(origem) {
+    if (origem.modo === 'texto') {
+      if (!origem.texto.trim()) throw new Error('Cole o texto do edital ou do conteúdo programático para continuar.')
+      return { texto: origem.texto.trim() }
+    }
+    if (!origem.arquivo) throw new Error('Selecione um PDF de até 3 MB para continuar.')
+    return { pdfBase64: await lerPdfBase64(origem.arquivo), fileName: origem.arquivo.name }
+  }
+
+  async function detectarCargos(origem = { modo, texto, arquivo }) {
+    if (ocupado.current) return
+    cancelarDeteccao()
+    const abortController = new AbortController()
+    analise.current = abortController
+    setDetectando(true)
+    setErro(null)
+    setDeteccaoConcluida(false)
+    try {
+      const dadosEntrada = entrada.current ?? await prepararEntrada(origem)
+      if (abortController.signal.aborted) return
+      entrada.current = dadosEntrada
+      const resultado = await extrairCargosComIa(dadosEntrada, abortController.signal)
+      if (abortController.signal.aborted) return
+      const encontrados = prepararCargos(resultado)
+      setCargos((atuais) => {
+        const anteriores = new Map(atuais.map((cargo) => [cargo.id, cargo]))
+        const ids = new Set(encontrados.map((cargo) => cargo.id))
+        return [
+          ...encontrados.map((cargo) => ({
+            ...cargo,
+            selecionado: anteriores.get(cargo.id)?.selecionado ?? true,
+            manual: anteriores.get(cargo.id)?.manual ?? false,
+          })),
+          ...atuais.filter((cargo) => cargo.manual && !ids.has(cargo.id)),
+        ]
+      })
+      setDeteccaoConcluida(true)
+    } catch (falha) {
+      if (!abortController.signal.aborted) setErro(falha.message)
+    } finally {
+      if (analise.current === abortController && montado.current) {
+        analise.current = null
+        setDetectando(false)
+      }
+    }
   }
 
   function selecionarArquivo(novoArquivo) {
-    limparErro()
+    if (ocupado.current) return
+    invalidarEntrada()
     setArquivo(null)
     try {
       validarPdf(novoArquivo)
       setArquivo(novoArquivo)
+      void detectarCargos({ modo: 'pdf', arquivo: novoArquivo })
     } catch (falha) {
       setErro(falha.message)
     }
   }
 
-  async function processar() {
-    if (ocupado.current) return
-    limparErro()
-    if (!cargoAlvo.trim()) {
-      setErro('Informe o cargo específico para processar o edital.')
-      return
-    }
-    if (modo === 'texto' && !texto.trim()) {
-      setErro('Cole o texto do edital ou do conteúdo programático para continuar.')
-      return
-    }
-    if (modo === 'pdf' && !arquivo) {
-      setErro('Selecione um PDF de até 3 MB para continuar.')
-      return
-    }
+  function adicionarCargo() {
+    if (ocupado.current || detectando) return
+    const nome = cargoManual.trim().replace(/\s+/g, ' ')
+    if (!nome) return
+    const id = chaveCargo(nome)
+    setCargos((atuais) => atuais.some((cargo) => cargo.id === id)
+      ? atuais.map((cargo) => cargo.id === id ? { ...cargo, selecionado: true } : cargo)
+      : [...atuais, { id, nome, nivel: '', selecionado: true, manual: true }])
+    setCargoManual('')
+  }
+
+  function selecionarCargo(id) {
+    if (ocupado.current || detectando) return
+    setCargos((atuais) => atuais.map((cargo) => cargo.id === id ? { ...cargo, selecionado: !cargo.selecionado } : cargo))
+  }
+
+  function selecionarTodos() {
+    if (ocupado.current || detectando) return
+    setCargos((atuais) => {
+      const todosSelecionados = atuais.every((cargo) => cargo.selecionado)
+      return atuais.map((cargo) => ({ ...cargo, selecionado: !todosSelecionados }))
+    })
+  }
+
+  async function executarFila(fila) {
+    if (ocupado.current || detectando || !fila.length) return
     ocupado.current = true
     setProcessando(true)
+    setErro(null)
     const abortController = new AbortController()
     requisicao.current = abortController
     try {
-      const entrada = modo === 'texto'
-        ? { texto: texto.trim() }
-        : { pdfBase64: await lerPdfBase64(arquivo), fileName: arquivo.name }
+      const dadosEntrada = entrada.current ?? await prepararEntrada({ modo, texto, arquivo })
       if (abortController.signal.aborted) return
-      const resultado = await extrairEditalComIa({ ...entrada, cargoAlvo: cargoAlvo.trim() }, abortController.signal)
-      setRevisao(prepararRevisaoEdital(resultado))
+      entrada.current = dadosEntrada
+      for (const [indice, cargo] of fila.entries()) {
+        if (abortController.signal.aborted) break
+        setProgressoFila({ atual: indice + 1, total: fila.length, nome: cargo.nome })
+        atualizarTrabalho(cargo.id, { status: 'processando', erro: null })
+        try {
+          // Aguarda a resposta de um cargo antes de iniciar a próxima requisição.
+          const resultado = await extrairEditalComIa({ ...dadosEntrada, cargoAlvo: cargo.nome }, abortController.signal)
+          if (abortController.signal.aborted) break
+          const revisao = prepararRevisaoEdital(resultado)
+          if (!revisao.cargo.trim()) revisao.cargo = cargo.nome
+          if (!revisao.nivel.trim()) revisao.nivel = cargo.nivel
+          atualizarTrabalho(cargo.id, { status: 'pronto', revisao })
+          setCargoAtivo((atual) => atual ?? cargo.id)
+        } catch (falha) {
+          if (abortController.signal.aborted) break
+          atualizarTrabalho(cargo.id, { status: 'erro', erro: falha.message })
+        }
+      }
     } catch (falha) {
-      if (falha.name !== 'AbortError') {
-        setErro(falha.message)
-        setCargosDisponiveis(falha.cargosDisponiveis || [])
-        setCodigoErro(falha.codigo ?? null)
+      if (!abortController.signal.aborted) {
+        for (const cargo of fila) atualizarTrabalho(cargo.id, { status: 'erro', erro: falha.message })
       }
     } finally {
       ocupado.current = false
-      setProcessando(false)
+      if (montado.current) {
+        setProcessando(false)
+        setProgressoFila(null)
+      }
     }
   }
 
-  async function publicar() {
-    if (ocupado.current || idPublicado !== null) return
-    limparErro()
-    try {
-      validarRevisaoEdital(revisao)
-    } catch (falha) {
-      setErro(falha.message)
-      return
-    }
+  function processar() {
+    if (ocupado.current || detectando || trabalhosRef.current.length) return
+    const fila = cargos.filter((cargo) => cargo.selecionado).map((cargo) => ({
+      ...cargo, status: 'fila', revisao: null, idPublicado: null, erro: null, erroPublicacao: null,
+    }))
+    if (!fila.length) return
+    atualizarTrabalhos(() => fila)
+    setCargoAtivo(null)
+    setResumoPublicacao(null)
+    void executarFila(fila)
+  }
+
+  function tentarNovamente(id) {
+    const cargo = trabalhosRef.current.find((item) => item.id === id)
+    if (!cargo || cargo.status !== 'erro') return
+    void executarFila([cargo])
+  }
+
+  function setRevisao(alterar) {
+    if (ocupado.current) return
+    atualizarTrabalhos((atuais) => atuais.map((item) => item.id === cargoAtivo && item.idPublicado === null
+      ? { ...item, revisao: alterar(item.revisao), erroPublicacao: null }
+      : item))
+    setResumoPublicacao(null)
+  }
+
+  async function publicarCargos(ids) {
+    if (ocupado.current || detectando) return
+    const pendentes = trabalhosRef.current.filter((item) => ids.includes(item.id) && item.revisao && item.idPublicado === null)
+    if (!pendentes.length) return
     ocupado.current = true
     setPublicando(true)
+    setErro(null)
+    setResumoPublicacao(null)
+    let sucesso = 0
+    let falhas = 0
     try {
-      const id = await criarEdital(revisao)
-      if (!Number.isSafeInteger(id) || id < 1) throw new Error('Não foi possível publicar o concurso. Verifique as permissões de gravação do Firestore e tente novamente.')
-      setIdPublicado(id)
-    } catch (falha) {
-      setErro(falha.message)
+      for (const [indice, cargo] of pendentes.entries()) {
+        if (!montado.current) break
+        setProgressoPublicacao({ atual: indice + 1, total: pendentes.length, nome: cargo.revisao.cargo })
+        atualizarTrabalho(cargo.id, { erroPublicacao: null })
+        try {
+          validarRevisaoEdital(cargo.revisao)
+          // Mesmo cadastro individual usado pelo formulário de concursos.
+          const id = await criarEdital(cargo.revisao)
+          if (!Number.isSafeInteger(id) || id < 1) throw new Error('Não foi possível publicar o concurso. Verifique as permissões de gravação do Firestore e tente novamente.')
+          atualizarTrabalho(cargo.id, { idPublicado: id })
+          sucesso += 1
+        } catch (falha) {
+          atualizarTrabalho(cargo.id, { erroPublicacao: falha.message })
+          falhas += 1
+        }
+      }
+      if (montado.current) setResumoPublicacao({ sucesso, falhas, total: pendentes.length })
     } finally {
       ocupado.current = false
-      setPublicando(false)
+      if (montado.current) {
+        setPublicando(false)
+        setProgressoPublicacao(null)
+      }
     }
+  }
+
+  function publicar() {
+    return publicarCargos([cargoAtivo])
+  }
+
+  function publicarTodos() {
+    return publicarCargos(trabalhosRef.current.map((cargo) => cargo.id))
   }
 
   function limpar() {
     if (ocupado.current) return
-    setTexto('')
+    invalidarEntrada()
+    definirTexto('')
     setArquivo(null)
-    setCargoAlvo('')
-    setRevisao(null)
-    setIdPublicado(null)
-    limparErro()
+    setCargoManual('')
+    atualizarTrabalhos(() => [])
+    setCargoAtivo(null)
+    setResumoPublicacao(null)
   }
 
+  const trabalhoAtivo = trabalhos.find((cargo) => cargo.id === cargoAtivo)
   return {
-    modo, setModo, texto, setTexto, arquivo, selecionarArquivo, cargoAlvo, setCargoAlvo,
-    processando, publicando, erro, revisao, setRevisao, idPublicado, processar, publicar, limpar,
-    cargosDisponiveis, codigoErro, mensagemCargo, selecionarCargo,
+    modo, setModo, texto, setTexto, arquivo, selecionarArquivo, cargoManual, setCargoManual,
+    cargos, detectarCargos: () => detectarCargos(), detectando, deteccaoConcluida,
+    adicionarCargo, selecionarCargo, selecionarTodos,
+    processando, publicando, erro, trabalhos, cargoAtivo, setCargoAtivo,
+    revisao: trabalhoAtivo?.revisao ?? null, setRevisao,
+    idPublicado: trabalhoAtivo?.idPublicado ?? null,
+    erroCargoPublicacao: trabalhoAtivo?.erroPublicacao ?? null,
+    progressoFila, progressoPublicacao, resumoPublicacao,
+    totalSelecionados: cargos.filter((cargo) => cargo.selecionado).length,
+    totalPendentes: trabalhos.filter((cargo) => cargo.revisao && cargo.idPublicado === null).length,
+    processar, tentarNovamente, publicar, publicarTodos, limpar,
   }
 }
