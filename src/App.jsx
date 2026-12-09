@@ -7,12 +7,14 @@ import ConcursoFormModal from './components/ConcursoFormModal.jsx'
 import { useAuthController } from './controllers/useAuthController.js'
 import { useEditaisController } from './controllers/useEditaisController.js'
 import { useEditalIaController } from './controllers/useEditalIaController.js'
+import { useNotificacoesController } from './controllers/useNotificacoesController.js'
 import { useUsuariosController } from './controllers/useUsuariosController.js'
 import { ConcursosView } from './views/ConcursosView.jsx'
 import { DisciplinasView } from './views/DisciplinasView.jsx'
 import LoginView from './views/LoginView.jsx'
 import UsuariosView from './views/UsuariosView.jsx'
 import EditaisView from './views/EditaisView.jsx'
+import NotificacoesView from './views/NotificacoesView.jsx'
 
 export default function App() {
   const auth = useAuthController()
@@ -42,6 +44,7 @@ function PainelAdmin({ auth }) {
   const controller = useEditaisController(Boolean(auth.usuario))
   const editalIa = useEditalIaController(controller.criarEdital)
   const usuariosController = useUsuariosController(Boolean(auth.usuario))
+  const notificacoes = useNotificacoesController(abaAtiva === 'notificacoes')
   const tituloAtual = MENU_ITENS.find((item) => item.id === abaAtiva)?.label ?? 'Dashboard'
 
   return (
@@ -118,12 +121,7 @@ function PainelAdmin({ auth }) {
         )}
 
         {abaAtiva === 'notificacoes' && (
-          <div className="bg-bizzu-surface border border-bizzu-border rounded-2xl p-10 text-center">
-            <p className="text-lg font-medium text-white mb-2">Módulo em construção</p>
-            <p className="text-sm text-neutral-400">
-              Em breve vamos conectar esta aba diretamente ao Firebase do Bizzu Concursos.
-            </p>
-          </div>
+          <NotificacoesView controller={notificacoes} />
         )}
       </main>
       {formulario && (
