@@ -2,6 +2,23 @@ export function chaveCargo(nome) {
   return nome.trim().replace(/\s+/g, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
 }
 
+function chaveComparacaoCargo(nome) {
+  return chaveCargo(nome)
+    .replace(/[/()–—-]/g, ' ')
+    .replace(/\b(?:oficial|praca)\s+da\b/g, ' ')
+    .replace(/\s+/g, ' ').trim()
+}
+
+export function ehErroCotaIa(falha) {
+  return Number(falha.status) === 429 || falha.codigo === 'GEMINI_COTA_EXCEDIDA'
+    || /cota\s+(?:do\s+)?gemini\s+excedida/i.test(falha.message)
+}
+
+export function tempoEsperaCota(segundos) {
+  const tempo = Number(segundos)
+  return Number.isFinite(tempo) && tempo > 0 ? Math.ceil(tempo) : 60
+}
+
 export function prepararCargos(resposta) {
   const dados = resposta?.dados ?? resposta?.data ?? resposta?.resultado ?? resposta
   const lista = Array.isArray(dados) ? dados : dados?.cargos ?? dados?.cargosDisponiveis ?? dados?.cargos_disponiveis
@@ -53,9 +70,10 @@ export function temMaterias(edital) {
 }
 
 export function encontrarTrabalhoCargo(trabalhos, nome) {
-  const chave = chaveCargo(nome)
-  return trabalhos.find((cargo) => chaveCargo(cargo.nome) === chave
-    || (cargo.revisao?.cargo && chaveCargo(cargo.revisao.cargo) === chave))
+  const chave = chaveComparacaoCargo(nome)
+  if (!chave) return undefined
+  return trabalhos.find((cargo) => chaveComparacaoCargo(cargo.nome) === chave
+    || (cargo.revisao?.cargo && chaveComparacaoCargo(cargo.revisao.cargo) === chave))
 }
 
 export function criarTrabalhoCargo(cargo) {

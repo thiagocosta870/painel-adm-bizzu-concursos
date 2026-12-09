@@ -1,5 +1,5 @@
 import { auth } from './firebase.js'
-import { lerCargosDisponiveis } from '../models/editalIaModel.js'
+import { lerCargosDisponiveis, tempoEsperaCota } from '../models/editalIaModel.js'
 
 export const LIMITE_PDF_BYTES = 3 * 1024 * 1024
 export const AVISO_PDF_GRANDE = 'O PDF deve ter no máximo 3 MB. Para arquivos maiores, copie e cole o texto do conteúdo programático ou envie só as páginas desse conteúdo.'
@@ -86,6 +86,7 @@ async function chamarIa(rota, entrada, signal) {
     falha.cargosDisponiveis = cargosDisponiveis
     falha.codigo = dados?.codigo ?? dados?.code
     falha.status = resposta.status
+    falha.retryAfterSegundos = tempoEsperaCota(dados?.retryAfterSegundos ?? resposta.headers.get('Retry-After'))
     throw falha
   }
   if (!dados) throw new Error('A API retornou uma resposta inválida. Tente processar o edital novamente.')

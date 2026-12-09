@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { extrairCargosComIa, extrairEditalComIa, lerPdfBase64, validarPdf } from '../services/editalIaService.js'
 import {
-  chaveCargo, criarTrabalhoCargo, encontrarTrabalhoCargo, lerCargosDisponiveis,
-  prepararCargos, prepararRevisaoEdital, temMaterias, validarRevisaoEdital,
+  chaveCargo, criarTrabalhoCargo, ehErroCotaIa, encontrarTrabalhoCargo, lerCargosDisponiveis,
+  prepararCargos, prepararRevisaoEdital, temMaterias, tempoEsperaCota, validarRevisaoEdital,
 } from '../models/editalIaModel.js'
 
 export function useEditalIaController(criarEdital) {
@@ -19,12 +19,14 @@ export function useEditalIaController(criarEdital) {
   const [trabalhos, definirTrabalhos] = useState([])
   const [cargoAtivo, setCargoAtivo] = useState(null)
   const [progressoFila, setProgressoFila] = useState(null)
+  const [esperaFila, setEsperaFila] = useState(null)
   const [progressoPublicacao, setProgressoPublicacao] = useState(null)
   const [resumoPublicacao, setResumoPublicacao] = useState(null)
   const trabalhosRef = useRef([])
   const ocupado = useRef(false)
   const analise = useRef(null)
   const requisicao = useRef(null)
+  const espera = useRef(null)
   const entrada = useRef(null)
   const montado = useRef(true)
 
@@ -159,11 +161,51 @@ export function useEditalIaController(criarEdital) {
     })
   }
 
+  function aguardarFila(segundos, tipo, signal) {
+    return new Promise((resolve) => {
+      if (signal.aborted || !montado.current) { resolve(false); return }
+      const fim = Date.now() + segundos * 1000
+      let temporizador
+
+      function concluir(retomar) {
+        clearTimeout(temporizador)
+        signal.removeEventListener('abort', aoAbortar)
+        espera.current = null
+        if (montado.current) setEsperaFila(null)
+        resolve(retomar)
+      }
+
+      function aoAbortar() { concluir(false) }
+
+      function atualizarContagem() {
+        const restantes = Math.max(0, Math.ceil((fim - Date.now()) / 1000))
+        if (!restantes) { concluir(true); return }
+        if (montado.current) setEsperaFila({ tipo, segundos: restantes })
+        temporizador = setTimeout(atualizarContagem, Math.min(1000, fim - Date.now()))
+      }
+
+      espera.current = { concluir }
+      signal.addEventListener('abort', aoAbortar, { once: true })
+      atualizarContagem()
+    })
+  }
+
+  function avancarEspera() {
+    espera.current?.concluir(true)
+  }
+
+  function cancelarRestante() {
+    if (espera.current) requisicao.current?.abort()
+  }
+
   async function executarFila(fila) {
     if (ocupado.current || detectando || !fila.length) return
     ocupado.current = true
     setProcessando(true)
     setErro(null)
+    setResumoPublicacao(null)
+    const ids = new Set(fila.map((cargo) => cargo.id))
+    atualizarTrabalhos((atuais) => atuais.map((cargo) => ids.has(cargo.id) ? { ...cargo, status: 'fila' } : cargo))
     const abortController = new AbortController()
     requisicao.current = abortController
     try {
@@ -172,6 +214,7 @@ export function useEditalIaController(criarEdital) {
       entrada.current = dadosEntrada
       for (const [indice, cargo] of fila.entries()) {
         if (abortController.signal.aborted) break
+        let esperaCota = null
         setProgressoFila({ atual: indice + 1, total: fila.length, nome: cargo.nome })
         atualizarTrabalho(cargo.id, {
           status: 'processando', erro: null, erroPublicacao: null,
@@ -191,10 +234,22 @@ export function useEditalIaController(criarEdital) {
           const cargosDisponiveis = prepararCargos(lerCargosDisponiveis(falha.cargosDisponiveis, falha.message))
           atualizarTrabalho(cargo.id, {
             status: 'erro', erro: falha.message, cargosDisponiveis,
-            sugestoesSelecionadas: cargosDisponiveis
-              .filter((sugestao) => !encontrarTrabalhoCargo(trabalhosRef.current, sugestao.nome))
-              .map((sugestao) => sugestao.id),
+            sugestoesSelecionadas: [],
           })
+          if (ehErroCotaIa(falha)) esperaCota = tempoEsperaCota(falha.retryAfterSegundos)
+        }
+
+        const restantes = new Set(fila.slice(indice + 1).map((item) => item.id))
+        if (!restantes.size) continue
+        if (esperaCota !== null) {
+          atualizarTrabalhos((atuais) => atuais.map((item) => restantes.has(item.id) ? { ...item, status: 'pausado' } : item))
+        }
+        setProgressoFila(null)
+        // A janela de cota substitui a pausa preventiva de 12s.
+        const retomar = await aguardarFila(esperaCota ?? 12, esperaCota !== null ? 'cota' : 'intervalo', abortController.signal)
+        if (!retomar) break
+        if (esperaCota !== null) {
+          atualizarTrabalhos((atuais) => atuais.map((item) => restantes.has(item.id) ? { ...item, status: 'fila' } : item))
         }
       }
     } catch (falha) {
@@ -202,10 +257,16 @@ export function useEditalIaController(criarEdital) {
         for (const cargo of fila) atualizarTrabalho(cargo.id, { status: 'erro', erro: falha.message })
       }
     } finally {
+      if (abortController.signal.aborted) {
+        atualizarTrabalhos((atuais) => atuais.map((item) => ids.has(item.id) && ['fila', 'pausado'].includes(item.status)
+          ? { ...item, status: 'cancelado' } : item))
+      }
+      requisicao.current = null
       ocupado.current = false
       if (montado.current) {
         setProcessando(false)
         setProgressoFila(null)
+        setEsperaFila(null)
       }
     }
   }
@@ -224,6 +285,14 @@ export function useEditalIaController(criarEdital) {
     const cargo = trabalhosRef.current.find((item) => item.id === id)
     if (!cargo || cargo.status !== 'erro') return
     void executarFila([cargo])
+  }
+
+  function reprocessarComErro() {
+    void executarFila(trabalhosRef.current.filter((cargo) => cargo.status === 'erro' && cargo.idPublicado === null))
+  }
+
+  function retomarPendentes() {
+    void executarFila(trabalhosRef.current.filter((cargo) => cargo.status === 'cancelado' && cargo.idPublicado === null))
   }
 
   function selecionarSugestao(id, idSugestao) {
@@ -358,7 +427,10 @@ export function useEditalIaController(criarEdital) {
     revisao: trabalhoAtivo?.revisao ?? null, setRevisao,
     idPublicado: trabalhoAtivo?.idPublicado ?? null,
     erroCargoPublicacao: trabalhoAtivo?.erroPublicacao ?? null,
-    progressoFila, progressoPublicacao, resumoPublicacao,
+    progressoFila, progressoPublicacao, resumoPublicacao, esperaFila,
+    avancarEspera, cancelarRestante, reprocessarComErro, retomarPendentes,
+    totalErros: trabalhos.filter((cargo) => cargo.status === 'erro').length,
+    totalCancelados: trabalhos.filter((cargo) => cargo.status === 'cancelado').length,
     totalSelecionados: cargos.filter((cargo) => cargo.selecionado).length,
     totalPendentes: trabalhos.filter((cargo) => temMaterias(cargo.revisao) && cargo.idPublicado === null).length,
     totalSemMaterias: trabalhos.filter((cargo) => cargo.revisao && !temMaterias(cargo.revisao) && cargo.idPublicado === null).length,

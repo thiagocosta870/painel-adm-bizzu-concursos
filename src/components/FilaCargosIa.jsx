@@ -7,6 +7,8 @@ const statusCargo = {
   pronto: { nome: 'Pronto', cor: 'text-emerald-400' },
   'sem-materias': { nome: '0 matérias', cor: 'text-bizzu-yellow' },
   erro: { nome: 'Erro', cor: 'text-red-300' },
+  pausado: { nome: 'Pausado (aguardando janela de 1 min)', cor: 'text-bizzu-yellow' },
+  cancelado: { nome: 'Cancelado', cor: 'text-neutral-400' },
 }
 
 function SugestoesCargosIa({ cargo, controller, bloqueado }) {
@@ -49,17 +51,44 @@ function SugestoesCargosIa({ cargo, controller, bloqueado }) {
 }
 
 export default function FilaCargosIa({ controller }) {
-  const { trabalhos, processando, publicando, progressoFila, tentarNovamente, reprocessarCargo } = controller
+  const {
+    trabalhos, processando, publicando, progressoFila, tentarNovamente, reprocessarCargo,
+    esperaFila, avancarEspera, cancelarRestante, totalErros, reprocessarComErro,
+    totalCancelados, retomarPendentes,
+  } = controller
   const bloqueado = processando || publicando
-  const concluidos = trabalhos.filter((cargo) => ['pronto', 'erro', 'sem-materias'].includes(cargo.status)).length
+  const concluidos = trabalhos.filter((cargo) => ['pronto', 'erro', 'sem-materias', 'cancelado'].includes(cargo.status)).length
 
   return (
     <section aria-labelledby="titulo-fila" className="space-y-4 rounded-2xl border border-bizzu-border bg-bizzu-surface p-5">
-      <h2 id="titulo-fila" className="font-semibold text-white">Processamento dos cargos</h2>
-      <p role="status" className="flex items-center gap-2 text-sm text-neutral-300">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="titulo-fila" className="font-semibold text-white">Processamento dos cargos</h2>
+        <div className="flex flex-wrap gap-2">
+          {totalErros > 0 && <button type="button" disabled={bloqueado} onClick={reprocessarComErro} className="inline-flex items-center gap-2 rounded-lg border border-bizzu-yellow/30 px-3 py-2 text-xs text-bizzu-yellow hover:bg-bizzu-yellow/10 disabled:opacity-60"><RefreshCw size={14} aria-hidden="true" />Reprocessar com erro ({totalErros})</button>}
+          {totalCancelados > 0 && <button type="button" disabled={bloqueado} onClick={retomarPendentes} className="rounded-lg border border-bizzu-border px-3 py-2 text-xs text-bizzu-yellow hover:bg-bizzu-yellow/10 disabled:opacity-60">Retomar pendentes ({totalCancelados})</button>}
+        </div>
+      </div>
+      {esperaFila?.tipo === 'cota' && (
+        <div className="space-y-3 rounded-xl border border-bizzu-yellow/40 bg-bizzu-yellow/10 p-4 text-sm text-bizzu-yellow">
+          <p className="font-medium">Limite de tokens por minuto do Gemini atingido</p>
+          <p className="text-xs text-neutral-300">Esta pausa se refere à janela por minuto, não à cota diária. Os próximos cargos estão pausados e serão retomados automaticamente.</p>
+          <p role="status">Retomada automática em {esperaFila.segundos}s.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={avancarEspera} className="rounded-lg bg-bizzu-yellow px-3 py-2 text-xs font-semibold text-black hover:bg-bizzu-yellow-hover">Retomar agora</button>
+            <button type="button" onClick={cancelarRestante} className="rounded-lg border border-bizzu-yellow/30 px-3 py-2 text-xs hover:bg-bizzu-yellow/10">Cancelar restante</button>
+          </div>
+        </div>
+      )}
+      {esperaFila?.tipo === 'intervalo' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-bizzu-border bg-bizzu-bg p-3">
+          <p role="status" className="flex-1 text-xs text-neutral-400">Aguardando {esperaFila.segundos}s antes do próximo cargo para respeitar o limite de tokens por minuto da IA...</p>
+          <button type="button" onClick={avancarEspera} className="text-xs text-bizzu-yellow hover:underline">Pular espera</button>
+        </div>
+      )}
+      {!esperaFila && <p role="status" className="flex items-center gap-2 text-sm text-neutral-300">
         {processando && <LoaderCircle size={18} aria-hidden="true" className="shrink-0 animate-spin text-bizzu-yellow" />}
         {progressoFila ? `Processando cargo ${progressoFila.atual} de ${progressoFila.total}: ${progressoFila.nome}...` : processando ? 'Preparando edital para análise...' : `${concluidos} de ${trabalhos.length} cargos finalizados · ${trabalhos.filter((cargo) => cargo.status === 'pronto').length} prontos para revisão`}
-      </p>
+      </p>}
       <progress aria-label="Progresso da extração de cargos" value={concluidos} max={trabalhos.length} className="h-2 w-full accent-bizzu-yellow" />
       <ul className="space-y-2">
         {trabalhos.map((cargo) => (
