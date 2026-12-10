@@ -14,6 +14,10 @@ export function ehErroCotaIa(falha) {
     || /cota\s+(?:do\s+)?gemini\s+excedida/i.test(falha.message)
 }
 
+export function ehErroJsonInvalido(falha) {
+  return falha?.codigo === 'GEMINI_JSON_INVALIDO' || /json\s+inv[aá]lido/i.test(falha?.message ?? '')
+}
+
 export function tempoEsperaCota(segundos) {
   const tempo = Number(segundos)
   return Number.isFinite(tempo) && tempo > 0 ? Math.ceil(tempo) : 60
@@ -85,7 +89,7 @@ export function criarTrabalhoCargo(cargo) {
 
 export function dividirLotes(cargos) {
   const lotes = []
-  for (let indice = 0; indice < cargos.length; indice += 4) lotes.push(cargos.slice(indice, indice + 4))
+  for (let indice = 0; indice < cargos.length; indice += 2) lotes.push(cargos.slice(indice, indice + 2))
   return lotes
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { extrairCargosComIa, extrairEditaisLoteComIa, lerPdfBase64, validarPdf } from '../services/editalIaService.js'
 import {
-  chaveCargo, criarTrabalhoCargo, dividirLotes, ehErroCotaIa, encontrarTrabalhoCargo,
+  chaveCargo, criarTrabalhoCargo, dividirLotes, ehErroCotaIa, ehErroJsonInvalido, encontrarTrabalhoCargo,
   prepararCargos, resultadosLote, temMaterias, tempoEsperaCota, validarRevisaoEdital,
 } from '../models/editalIaModel.js'
 
@@ -19,6 +19,7 @@ export function useEditalIaController(criarEdital) {
   const [trabalhos, definirTrabalhos] = useState([])
   const [cargoAtivo, setCargoAtivo] = useState(null)
   const [progressoFila, setProgressoFila] = useState(null)
+  const [faseFallback, setFaseFallback] = useState(false)
   const [esperaFila, setEsperaFila] = useState(null)
   const [progressoPublicacao, setProgressoPublicacao] = useState(null)
   const [resumoPublicacao, setResumoPublicacao] = useState(null)
@@ -213,6 +214,61 @@ export function useEditalIaController(criarEdital) {
       if (abortController.signal.aborted) return
       entrada.current = dadosEntrada
       const lotes = dividirLotes(fila)
+
+      function aplicarResultado(cargo, item) {
+        if (item.erro) {
+          atualizarTrabalho(cargo.id, {
+            status: 'erro', erro: item.erro,
+            cargosDisponiveis: prepararCargos(item.cargosDisponiveis),
+          })
+          return
+        }
+        const revisao = item.revisao
+        if (!revisao.cargo.trim()) revisao.cargo = cargo.nome
+        if (!revisao.nivel.trim()) revisao.nivel = cargo.nivel
+        atualizarTrabalho(cargo.id, { status: temMaterias(revisao) ? 'pronto' : 'sem-materias', revisao })
+        setCargoAtivo((atual) => atual ?? cargo.id)
+      }
+
+      async function extrairSeparadamente(lote, indiceLote) {
+        setFaseFallback(true)
+        setProgressoFila({ atual: indiceLote + 1, total: lotes.length, quantidade: lote.length })
+        const pendentesFallback = new Set(lote.slice(1).map((cargo) => cargo.id))
+        atualizarTrabalhos((atuais) => atuais.map((cargo) => pendentesFallback.has(cargo.id)
+          ? { ...cargo, status: 'fila' } : cargo))
+        for (const [indiceCargo, cargo] of lote.entries()) {
+          if (abortController.signal.aborted) return
+          let concluido = false
+          while (!concluido && !abortController.signal.aborted) {
+            atualizarTrabalho(cargo.id, { status: 'processando', erro: null, cargosDisponiveis: [] })
+            try {
+              const resposta = await extrairEditaisLoteComIa({ ...dadosEntrada, cargos: [cargo.nome] }, abortController.signal)
+              if (abortController.signal.aborted) return
+              aplicarResultado(cargo, resultadosLote(resposta, [cargo])[0])
+              concluido = true
+            } catch (falha) {
+              if (abortController.signal.aborted) return
+              if (ehErroCotaIa(falha)) {
+                const pendentes = new Set(lotes.slice(indiceLote).flat().map((item) => item.id))
+                atualizarTrabalhos((atuais) => atuais.map((item) => pendentes.has(item.id) && ['fila', 'processando', 'pausado'].includes(item.status)
+                  ? { ...item, status: 'pausado' } : item))
+                const retomar = await aguardarFila(tempoEsperaCota(falha.retryAfterSegundos), 'cota', abortController.signal)
+                if (!retomar) return
+                atualizarTrabalhos((atuais) => atuais.map((item) => pendentes.has(item.id) && item.status === 'pausado'
+                  ? { ...item, status: 'fila' } : item))
+              } else {
+                atualizarTrabalho(cargo.id, { status: 'erro', erro: falha.message, cargosDisponiveis: prepararCargos(falha.cargosDisponiveis ?? []) })
+                concluido = true
+              }
+            }
+          }
+          if (indiceCargo < lote.length - 1 && !abortController.signal.aborted) {
+            if (!await aguardarFila(5, 'individual', abortController.signal)) return
+          }
+        }
+        setFaseFallback(false)
+      }
+
       for (let indice = 0; indice < lotes.length;) {
         if (abortController.signal.aborted) break
         const lote = lotes[indice]
@@ -227,23 +283,14 @@ export function useEditalIaController(criarEdital) {
           if (abortController.signal.aborted) break
           const itens = resultadosLote(resultado, lote)
           for (const [posicao, cargo] of lote.entries()) {
-            const item = itens[posicao]
-            if (item.erro) {
-              atualizarTrabalho(cargo.id, {
-                status: 'erro', erro: item.erro,
-                cargosDisponiveis: prepararCargos(item.cargosDisponiveis),
-              })
-            } else {
-              const revisao = item.revisao
-              if (!revisao.cargo.trim()) revisao.cargo = cargo.nome
-              if (!revisao.nivel.trim()) revisao.nivel = cargo.nivel
-              atualizarTrabalho(cargo.id, { status: temMaterias(revisao) ? 'pronto' : 'sem-materias', revisao })
-              setCargoAtivo((atual) => atual ?? cargo.id)
-            }
+            aplicarResultado(cargo, itens[posicao])
           }
         } catch (falha) {
           if (abortController.signal.aborted) break
-          if (ehErroCotaIa(falha)) {
+          if (lote.length > 1 && ehErroJsonInvalido(falha)) {
+            await extrairSeparadamente(lote, indice)
+            if (abortController.signal.aborted) break
+          } else if (ehErroCotaIa(falha)) {
             esperaCota = tempoEsperaCota(falha.retryAfterSegundos)
             atualizarTrabalhos((atuais) => atuais.map((cargo) => idsLote.has(cargo.id) ? { ...cargo, status: 'pausado' } : cargo))
           } else {
@@ -259,7 +306,7 @@ export function useEditalIaController(criarEdital) {
         }
         if (!restantes.size && esperaCota === null) { indice += 1; continue }
         setProgressoFila(null)
-        const retomar = await aguardarFila(esperaCota ?? 15, esperaCota !== null ? 'cota' : 'intervalo', abortController.signal)
+        const retomar = await aguardarFila(esperaCota ?? 8, esperaCota !== null ? 'cota' : 'intervalo', abortController.signal)
         if (!retomar) break
         if (esperaCota !== null) {
           atualizarTrabalhos((atuais) => atuais.map((item) => idsLote.has(item.id) || restantes.has(item.id) ? { ...item, status: 'fila' } : item))
@@ -280,6 +327,7 @@ export function useEditalIaController(criarEdital) {
         setProcessando(false)
         setProgressoFila(null)
         setEsperaFila(null)
+        setFaseFallback(false)
       }
     }
   }
@@ -410,7 +458,7 @@ export function useEditalIaController(criarEdital) {
     revisao: trabalhoAtivo?.revisao ?? null, setRevisao,
     idPublicado: trabalhoAtivo?.idPublicado ?? null,
     erroCargoPublicacao: trabalhoAtivo?.erroPublicacao ?? null,
-    progressoFila, progressoPublicacao, resumoPublicacao, esperaFila,
+    progressoFila, progressoPublicacao, resumoPublicacao, esperaFila, faseFallback,
     avancarEspera, cancelarRestante, reprocessarComErro, retomarPendentes,
     totalErros: trabalhos.filter((cargo) => cargo.status === 'erro').length,
     totalCancelados: trabalhos.filter((cargo) => cargo.status === 'cancelado').length,

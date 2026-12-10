@@ -34,8 +34,8 @@ export function extrairEditalComIa({ texto, pdfBase64, fileName, cargoAlvo }, si
 }
 
 export function extrairEditaisLoteComIa({ texto, pdfBase64, fileName, cargos }, signal) {
-  if (!Array.isArray(cargos) || cargos.length < 1 || cargos.length > 4 || cargos.some((cargo) => typeof cargo !== 'string' || !cargo.trim())) {
-    throw new Error('Selecione de 1 a 4 cargos válidos para a extração em lote.')
+  if (!Array.isArray(cargos) || cargos.length < 1 || cargos.length > 2 || cargos.some((cargo) => typeof cargo !== 'string' || !cargo.trim())) {
+    throw new Error('Selecione de 1 a 2 cargos válidos para a extração em lote.')
   }
   return chamarIa('extrair-editais-lote', { texto, pdfBase64, fileName, cargos: cargos.map((cargo) => cargo.trim()) }, signal)
 }

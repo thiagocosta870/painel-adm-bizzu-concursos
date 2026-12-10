@@ -14,7 +14,7 @@ const statusCargo = {
 export default function FilaCargosIa({ controller }) {
   const {
     trabalhos, processando, publicando, progressoFila, tentarNovamente, editarNomeCargo, usarSugestao,
-    esperaFila, avancarEspera, cancelarRestante, totalErros, reprocessarComErro,
+    esperaFila, avancarEspera, cancelarRestante, totalErros, reprocessarComErro, faseFallback,
     totalCancelados, retomarPendentes,
   } = controller
   const bloqueado = processando || publicando
@@ -41,9 +41,10 @@ export default function FilaCargosIa({ controller }) {
         <p role="status" className="flex-1 text-xs text-neutral-400">Aguardando {esperaFila.segundos}s antes do próximo lote para respeitar a cota da IA...</p>
         <button type="button" onClick={avancarEspera} className="text-xs text-bizzu-yellow hover:underline">Continuar agora</button>
       </div>}
+      {esperaFila?.tipo === 'individual' && <p role="status" className="text-xs text-bizzu-yellow">Aguardando {esperaFila.segundos}s antes de extrair o próximo cargo separadamente...</p>}
       {!esperaFila && <p role="status" className="flex items-center gap-2 text-sm text-neutral-300">
         {processando && <LoaderCircle size={18} aria-hidden="true" className="shrink-0 animate-spin text-bizzu-yellow" />}
-        {progressoFila ? `Extraindo lote ${progressoFila.atual} de ${progressoFila.total} (${progressoFila.quantidade} cargos em uma única análise)...` : processando ? 'Preparando edital para análise...' : `${concluidos} de ${trabalhos.length} cargos finalizados · ${trabalhos.filter((cargo) => cargo.status === 'pronto').length} prontos para revisão`}
+        {faseFallback ? 'Resposta extensa no lote — extraindo cada cargo separadamente...' : progressoFila ? `Extraindo lote ${progressoFila.atual} de ${progressoFila.total} (${progressoFila.quantidade} cargos em uma única análise)...` : processando ? 'Preparando edital para análise...' : `${concluidos} de ${trabalhos.length} cargos finalizados · ${trabalhos.filter((cargo) => cargo.status === 'pronto').length} prontos para revisão`}
       </p>}
       <progress aria-label="Progresso da extração de cargos" value={concluidos} max={trabalhos.length} className="h-2 w-full accent-bizzu-yellow" />
       <ul className="space-y-2">
