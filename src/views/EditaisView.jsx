@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { CheckCircle2, CircleAlert, LoaderCircle, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import DateInput from '../components/DateInput.jsx'
 import EntradaEditalIa from '../components/EntradaEditalIa.jsx'
@@ -8,14 +9,21 @@ import { temMaterias } from '../models/editalIaModel.js'
 const campo = 'mt-1 w-full rounded-xl border border-bizzu-border bg-bizzu-bg px-3 py-2.5 text-sm text-white focus:border-bizzu-yellow focus:outline-none disabled:opacity-60'
 const botaoAmarelo = 'inline-flex items-center justify-center gap-2 rounded-xl bg-bizzu-yellow px-5 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-bizzu-yellow-hover disabled:cursor-not-allowed disabled:opacity-60'
 
-export default function EditaisView({ controller, disciplinas, erroPublicacao, carregandoCatalogo }) {
+export default function EditaisView({ controller, disciplinas, erroPublicacao, carregandoCatalogo, onVerConcursos }) {
   const {
     processando, publicando, revisao, setRevisao, idPublicado, publicar, publicarTodos, limpar,
     trabalhos, cargoAtivo, setCargoAtivo, totalPendentes, erroCargoPublicacao,
-    progressoPublicacao, resumoPublicacao, totalSemMaterias, reprocessarCargo,
+    progressoPublicacao, resumoPublicacao, totalSemMaterias, reprocessarCargo, publicacaoConcluida,
   } = controller
   const bloqueado = processando || publicando
   const multiplo = trabalhos.length > 1
+
+  useEffect(() => {
+    if (publicacaoConcluida) {
+      document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' })
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }, [publicacaoConcluida])
 
   function mudarCampo(nome, valor) {
     setRevisao((atual) => ({ ...atual, [nome]: valor }))
@@ -30,12 +38,21 @@ export default function EditaisView({ controller, disciplinas, erroPublicacao, c
 
   if (!trabalhos.length) return <EntradaEditalIa controller={controller} />
 
-  if (!multiplo && idPublicado !== null) {
+  if (publicacaoConcluida) {
     return (
-      <section className="mx-auto max-w-2xl rounded-2xl border border-emerald-500/30 bg-bizzu-surface p-8 text-center">
+      <section className="mx-auto max-w-2xl rounded-2xl border border-emerald-500/30 bg-bizzu-surface p-6 sm:p-8">
         <CheckCircle2 size={40} aria-hidden="true" className="mx-auto mb-4 text-emerald-400" />
-        <h2 role="status" className="text-xl font-semibold text-white">Concurso #{idPublicado} publicado no Firestore!</h2>
-        <button type="button" disabled={bloqueado} onClick={limpar} className={`${botaoAmarelo} mt-6`}>Processar outro edital</button>
+        <h2 role="status" className="text-xl font-semibold text-white">{trabalhos.length} {trabalhos.length === 1 ? 'cargo publicado' : 'cargos publicados'} com sucesso!</h2>
+        <ul className="mt-5 space-y-3">
+          {trabalhos.map((cargo) => <li key={cargo.id} className="rounded-xl border border-bizzu-border bg-bizzu-bg p-4 text-sm">
+            <p className="font-medium text-white">{cargo.revisao.orgao} · {cargo.revisao.cargo}</p>
+            <p className="mt-1 text-neutral-400">{cargo.revisao.materias.length} matérias · {cargo.revisao.materias.reduce((total, materia) => total + materia.assuntos.length, 0)} assuntos</p>
+          </li>)}
+        </ul>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <button type="button" onClick={limpar} className={botaoAmarelo}>Publicar outro edital</button>
+          <button type="button" onClick={onVerConcursos} className="rounded-xl border border-bizzu-border px-5 py-2.5 text-sm font-semibold text-neutral-200 hover:bg-bizzu-surface-hover">Ver concursos</button>
+        </div>
       </section>
     )
   }
@@ -132,7 +149,7 @@ export default function EditaisView({ controller, disciplinas, erroPublicacao, c
               {publicando && <LoaderCircle size={16} aria-hidden="true" className="animate-spin" />}
               {idPublicado !== null ? 'Publicado' : publicando ? 'Publicando...' : multiplo ? 'Publicar este cargo' : 'Publicar concurso no Firestore'}
             </button>
-            {multiplo && <button type="button" disabled={bloqueado || !totalPendentes} onClick={() => void publicarTodos()} className={botaoAmarelo}>Publicar todos os {totalPendentes} cargos pendentes</button>}
+            {multiplo && totalPendentes > 0 && <button type="button" disabled={bloqueado} onClick={() => void publicarTodos()} className={botaoAmarelo}>Publicar todos os {totalPendentes} cargos pendentes</button>}
           </footer>
         </form>
       ) : (

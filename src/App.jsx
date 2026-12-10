@@ -119,6 +119,7 @@ function PainelAdmin({ auth }) {
         {abaAtiva === 'editais' && (
           <EditaisView
             controller={editalIa}
+            onVerConcursos={() => setAbaAtiva('concursos')}
             disciplinas={controller.disciplinasUnicas}
             erroPublicacao={controller.erro}
             carregandoCatalogo={controller.carregando}

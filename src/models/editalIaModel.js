@@ -14,8 +14,12 @@ export function ehErroCotaIa(falha) {
     || /cota\s+(?:do\s+)?gemini\s+excedida/i.test(falha.message)
 }
 
-export function ehErroJsonInvalido(falha) {
-  return falha?.codigo === 'GEMINI_JSON_INVALIDO' || /json\s+inv[aá]lido/i.test(falha?.message ?? '')
+export function ehErroSobrecargaIa(falha) {
+  if (['GEMINI_JSON_INVALIDO'].includes(falha?.codigo)) return false
+  if (falha?.status != null && Number(falha.status) !== 503) return false
+  return Number(falha?.status) === 503
+    || ['GEMINI_503', 'GEMINI_SOBRECARREGADO', 'GEMINI_INDISPONIVEL'].includes(falha?.codigo)
+    || /sobrecarregado|indispon[ií]vel/i.test(falha?.message ?? '')
 }
 
 export function tempoEsperaCota(segundos) {
