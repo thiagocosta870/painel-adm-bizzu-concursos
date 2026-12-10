@@ -99,7 +99,7 @@ export function resultadosLote(resposta, cargos) {
   if (!Array.isArray(lista)) throw new Error('A API não retornou resultados individuais para o lote.')
   return cargos.map((cargo, indice) => {
     const item = lista.find((resultado) => {
-      const nome = resultado?.cargoAlvo ?? resultado?.cargo ?? resultado?.nome ?? resultado?.edital?.cargo
+      const nome = resultado?.cargoSolicitado ?? resultado?.cargoAlvo ?? resultado?.cargo ?? resultado?.nome ?? resultado?.edital?.cargo
       return typeof nome === 'string' && chaveCargo(nome) === chaveCargo(cargo.nome)
     }) ?? (lista.length === cargos.length ? lista[indice] : null)
     if (!item) return { erro: 'A API não retornou este cargo no lote.', cargosDisponiveis: [] }
@@ -111,11 +111,18 @@ export function resultadosLote(resposta, cargos) {
       }
     }
     try {
-      return { revisao: prepararRevisaoEdital(item.edital ?? item.dados ?? item) }
+      const revisao = prepararRevisaoEdital(item.edital ?? item.dados ?? item)
+      revisao.avisosCompletude = prepararAvisosCompletude(item.avisosCompletude ?? item.edital?.avisosCompletude ?? item.dados?.avisosCompletude ?? revisao.avisosCompletude)
+      return { revisao }
     } catch (falha) {
       return { erro: falha.message, cargosDisponiveis: [] }
     }
   })
+}
+
+export function prepararAvisosCompletude(valor) {
+  if (!Array.isArray(valor)) return []
+  return [...new Set(valor.filter((aviso) => typeof aviso === 'string').map((aviso) => aviso.trim()).filter(Boolean))]
 }
 
 export function prepararRevisaoEdital(resposta) {
@@ -130,6 +137,7 @@ export function prepararRevisaoEdital(resposta) {
     cargo: texto(dados.cargo),
     nivel: texto(dados.nivel),
     dataProva: /^\d{4}-\d{2}-\d{2}$/.test(dados.dataProva) ? dados.dataProva : '',
+    avisosCompletude: prepararAvisosCompletude(dados.avisosCompletude),
     materias: dados.materias.map((materia) => ({
       nome: texto(materia?.nome),
       assuntos: Array.isArray(materia?.assuntos) ? materia.assuntos.map(texto).filter(Boolean) : [],

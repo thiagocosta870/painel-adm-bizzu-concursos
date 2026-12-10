@@ -373,7 +373,7 @@ export function useEditalIaController(criarEdital) {
 
   function reprocessarCargo(id) {
     const cargo = trabalhosRef.current.find((item) => item.id === id)
-    if (!cargo?.revisao || temMaterias(cargo.revisao) || cargo.idPublicado !== null) return
+    if (!cargo?.revisao || cargo.idPublicado !== null || (temMaterias(cargo.revisao) && !cargo.revisao.avisosCompletude?.length)) return
     setResumoPublicacao(null)
     void executarFila([cargo])
   }

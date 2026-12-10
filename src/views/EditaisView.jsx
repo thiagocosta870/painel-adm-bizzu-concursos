@@ -1,8 +1,8 @@
-import { CheckCircle2, LoaderCircle, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import { CheckCircle2, CircleAlert, LoaderCircle, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import DateInput from '../components/DateInput.jsx'
 import EntradaEditalIa from '../components/EntradaEditalIa.jsx'
 import FilaCargosIa from '../components/FilaCargosIa.jsx'
-import { chaveMateria } from '../models/materiaModel.js'
+import { materiaNoCatalogo } from '../models/materiaModel.js'
 import { temMaterias } from '../models/editalIaModel.js'
 
 const campo = 'mt-1 w-full rounded-xl border border-bizzu-border bg-bizzu-bg px-3 py-2.5 text-sm text-white focus:border-bizzu-yellow focus:outline-none disabled:opacity-60'
@@ -40,7 +40,6 @@ export default function EditaisView({ controller, disciplinas, erroPublicacao, c
     )
   }
 
-  const catalogo = new Set(disciplinas.map(chaveMateria))
   const totalAssuntos = revisao?.materias.reduce((soma, materia) => soma + materia.assuntos.length, 0) ?? 0
 
   return (
@@ -53,6 +52,7 @@ export default function EditaisView({ controller, disciplinas, erroPublicacao, c
               <button type="button" aria-pressed={cargoAtivo === cargo.id} onClick={() => setCargoAtivo(cargo.id)} className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-left text-sm transition-colors ${cargoAtivo === cargo.id ? 'border-bizzu-yellow bg-bizzu-yellow/10 text-bizzu-yellow' : 'border-bizzu-border bg-bizzu-surface text-neutral-300 hover:bg-bizzu-surface-hover'}`}>
                 <span className="wrap-anywhere">{cargo.revisao.cargo || cargo.nome}</span>
                 {cargo.idPublicado !== null ? <span className="text-xs text-emerald-400">Publicado</span> : !temMaterias(cargo.revisao) ? <span className="rounded-full bg-bizzu-yellow/10 px-2 py-0.5 text-xs text-bizzu-yellow">0 matérias</span> : cargo.erroPublicacao ? <span className="text-xs text-red-300">Erro ao publicar</span> : <CheckCircle2 size={16} aria-label="Extração pronta" className="shrink-0 text-emerald-400" />}
+                {cargo.revisao.avisosCompletude?.length > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-bizzu-yellow/10 px-2 py-0.5 text-xs text-bizzu-yellow"><CircleAlert size={13} aria-hidden="true" />Revisar pendências</span>}
               </button>
               {!temMaterias(cargo.revisao) && <button type="button" disabled={bloqueado} onClick={() => reprocessarCargo(cargo.id)} aria-label={`Reprocessar este cargo: ${cargo.nome}`} className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-xs text-bizzu-yellow hover:bg-bizzu-yellow/10 disabled:opacity-60"><RefreshCw size={14} aria-hidden="true" />Reprocessar este cargo</button>}
             </div>
@@ -77,6 +77,12 @@ export default function EditaisView({ controller, disciplinas, erroPublicacao, c
             <p className="mt-1 text-xs text-neutral-400">{idPublicado !== null ? 'Este cargo já foi cadastrado e será ignorado nas próximas publicações do lote.' : 'Confira o resultado com o edital original e ajuste os dados necessários.'}</p>
           </div>
 
+          {revisao.avisosCompletude?.length > 0 && <section aria-label="Avisos de completude" className="space-y-3 rounded-2xl border border-bizzu-yellow/40 bg-bizzu-yellow/10 p-5 text-sm text-bizzu-yellow">
+            <h3 className="flex items-center gap-2 font-semibold"><CircleAlert size={18} aria-hidden="true" />Revise a completude deste cargo</h3>
+            <ul className="list-disc space-y-1 pl-5 text-neutral-200">{revisao.avisosCompletude.map((aviso) => <li key={aviso}>{aviso}</li>)}</ul>
+            {idPublicado === null && <button type="button" disabled={bloqueado} onClick={() => reprocessarCargo(cargoAtivo)} className="inline-flex items-center gap-2 rounded-lg border border-bizzu-yellow/50 px-3 py-2 text-xs font-semibold text-bizzu-yellow hover:bg-bizzu-yellow/10 disabled:opacity-60"><RefreshCw size={14} aria-hidden="true" />Reprocessar este cargo</button>}
+          </section>}
+
           <fieldset disabled={bloqueado || idPublicado !== null} className="space-y-5">
             <legend className="sr-only">Revisão do concurso extraído</legend>
             <div className="grid gap-4 rounded-2xl border border-bizzu-border bg-bizzu-surface p-5 sm:grid-cols-2">
@@ -97,8 +103,8 @@ export default function EditaisView({ controller, disciplinas, erroPublicacao, c
                 <details key={`${cargoAtivo}-${indice}`} open className="rounded-2xl border border-bizzu-border bg-bizzu-surface p-4">
                   <summary className="cursor-pointer text-sm font-medium text-white">
                     {materia.nome || 'Matéria sem nome'} · {materia.assuntos.length} assuntos
-                    <span className={`ml-3 inline-block rounded-full px-2 py-0.5 text-xs ${catalogo.has(chaveMateria(materia.nome)) ? 'bg-emerald-500/10 text-emerald-400' : 'bg-bizzu-yellow/10 text-bizzu-yellow'}`}>
-                      {carregandoCatalogo ? 'Consultando catálogo...' : catalogo.has(chaveMateria(materia.nome)) ? 'Já existe no catálogo' : 'Nova matéria'}
+                    <span className={`ml-3 inline-block rounded-full px-2 py-0.5 text-xs ${materiaNoCatalogo(materia.nome, disciplinas) ? 'bg-emerald-500/10 text-emerald-400' : 'bg-bizzu-yellow/10 text-bizzu-yellow'}`}>
+                      {carregandoCatalogo ? 'Consultando catálogo...' : materiaNoCatalogo(materia.nome, disciplinas) ? 'Já existe no catálogo' : 'Nova matéria'}
                     </span>
                   </summary>
                   <div className="mt-4 space-y-3">
