@@ -2,7 +2,7 @@ import { LogOut } from 'lucide-react'
 import BrandLogo from './BrandLogo.jsx'
 import { MENU_ITENS } from '../models/navegacaoModel.js'
 
-export function Sidebar({ abaAtiva, onMudarAba, usuario, onLogout, saindo }) {
+export function Sidebar({ abaAtiva, onMudarAba, usuario, onLogout, saindo, badges = {} }) {
   const nome = usuario.displayName?.trim() || 'Admin Bizzu'
   const email = usuario.email
   const identificacao = usuario.displayName?.trim() || email?.split('@')[0] || nome
@@ -19,10 +19,12 @@ export function Sidebar({ abaAtiva, onMudarAba, usuario, onLogout, saindo }) {
           {MENU_ITENS.map((item) => {
             const Icone = item.icon
             const ativo = abaAtiva === item.id
+            const contagemBadge = Number(badges[item.id] ?? 0)
 
             return (
               <button
                 key={item.id}
+                type="button"
                 onClick={() => onMudarAba(item.id)}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all cursor-pointer ${
                   ativo
@@ -31,7 +33,19 @@ export function Sidebar({ abaAtiva, onMudarAba, usuario, onLogout, saindo }) {
                 }`}
               >
                 <Icone size={18} />
-                <span>{item.label}</span>
+                <span className="flex-1 text-left truncate">{item.label}</span>
+                {contagemBadge > 0 && (
+                  <span
+                    aria-label={`${contagemBadge} pendentes`}
+                    className={`min-w-5 rounded-full px-1.5 py-0.5 text-center text-[11px] font-bold leading-none ${
+                      ativo
+                        ? 'bg-black/20 text-black'
+                        : 'border border-bizzu-yellow/35 bg-bizzu-yellow/15 text-bizzu-yellow'
+                    }`}
+                  >
+                    {contagemBadge > 99 ? '99+' : contagemBadge}
+                  </span>
+                )}
               </button>
             )
           })}

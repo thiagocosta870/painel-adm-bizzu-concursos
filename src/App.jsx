@@ -10,12 +10,14 @@ import { useEditalIaController } from './controllers/useEditalIaController.js'
 import { useNotificacoesController } from './controllers/useNotificacoesController.js'
 import { useDashboardController } from './controllers/useDashboardController.js'
 import { useUsuariosController } from './controllers/useUsuariosController.js'
+import { useSuporteController } from './controllers/useSuporteController.js'
 import { ConcursosView } from './views/ConcursosView.jsx'
 import { DisciplinasView } from './views/DisciplinasView.jsx'
 import LoginView from './views/LoginView.jsx'
 import UsuariosView from './views/UsuariosView.jsx'
 import EditaisView from './views/EditaisView.jsx'
 import NotificacoesView from './views/NotificacoesView.jsx'
+import SuporteView from './views/SuporteView.jsx'
 
 const DashboardView = lazy(() => import('./views/DashboardView.jsx'))
 
@@ -48,6 +50,7 @@ function PainelAdmin({ auth }) {
   const editalIa = useEditalIaController(controller.criarEdital)
   const usuariosController = useUsuariosController(Boolean(auth.usuario))
   const notificacoes = useNotificacoesController(abaAtiva === 'notificacoes')
+  const suporte = useSuporteController(Boolean(auth.usuario))
   const dashboard = useDashboardController(abaAtiva === 'dashboard')
   const tituloAtual = MENU_ITENS.find((item) => item.id === abaAtiva)?.label ?? 'Dashboard'
 
@@ -59,6 +62,7 @@ function PainelAdmin({ auth }) {
         usuario={auth.usuario}
         onLogout={auth.sair}
         saindo={auth.autenticando}
+        badges={{ suporte: suporte.badgeCount }}
       />
 
       <main className="flex-1 h-full min-w-0 overflow-y-auto p-5 sm:p-8">
@@ -128,6 +132,10 @@ function PainelAdmin({ auth }) {
 
         {abaAtiva === 'notificacoes' && (
           <NotificacoesView controller={notificacoes} />
+        )}
+
+        {abaAtiva === 'suporte' && (
+          <SuporteView controller={suporte} />
         )}
       </main>
       {formulario && (
