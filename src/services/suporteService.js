@@ -66,6 +66,7 @@ export async function buscarChamadoPorId(id, signal) {
 export async function responderChamado(id, { mensagem, notificarPush = true, resolver = false }) {
   const corpo = {
     mensagem,
+    texto: mensagem,
     notificarPush: Boolean(notificarPush),
     ...(resolver ? { status: 'resolvido', resolver: true } : {}),
   }

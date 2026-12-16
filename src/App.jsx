@@ -18,6 +18,8 @@ import UsuariosView from './views/UsuariosView.jsx'
 import EditaisView from './views/EditaisView.jsx'
 import NotificacoesView from './views/NotificacoesView.jsx'
 import SuporteView from './views/SuporteView.jsx'
+import AdminsView from './views/AdminsView.jsx'
+import { useAdminsController } from './controllers/useAdminsController.js'
 
 const DashboardView = lazy(() => import('./views/DashboardView.jsx'))
 
@@ -38,20 +40,27 @@ export default function App() {
     )
   }
 
-  if (!auth.usuario) return <LoginView {...auth} />
+  if (!auth.usuario || !auth.adminPerfil) return <LoginView {...auth} />
 
   return <PainelAdmin key={auth.usuario.uid} auth={auth} />
 }
 
 function PainelAdmin({ auth }) {
-  const [abaAtiva, setAbaAtiva] = useState('dashboard')
+  const permissoes = auth.adminPerfil.permissoes ?? {}
+  const permitidas = MENU_ITENS.filter((item) => permissoes[item.permissao ?? item.id] === true)
+  const [abaSolicitada, setAbaSolicitada] = useState(permitidas[0]?.id ?? null)
+  const abaAtiva = permitidas.some((item) => item.id === abaSolicitada) ? abaSolicitada : permitidas[0]?.id
+  const setAbaAtiva = (id) => {
+    if (permitidas.some((item) => item.id === id)) setAbaSolicitada(id)
+  }
   const [formulario, setFormulario] = useState(null)
-  const controller = useEditaisController(Boolean(auth.usuario))
+  const controller = useEditaisController(Boolean(permissoes.concursos || permissoes.disciplinas || permissoes.editais_ia))
   const editalIa = useEditalIaController(controller.criarEdital)
-  const usuariosController = useUsuariosController(Boolean(auth.usuario))
-  const notificacoes = useNotificacoesController(abaAtiva === 'notificacoes')
-  const suporte = useSuporteController(Boolean(auth.usuario))
-  const dashboard = useDashboardController(abaAtiva === 'dashboard')
+  const usuariosController = useUsuariosController(permissoes.usuarios === true)
+  const notificacoes = useNotificacoesController(abaAtiva === 'notificacoes', permissoes.concursos === true, permissoes.usuarios === true)
+  const suporte = useSuporteController(permissoes.suporte === true)
+  const dashboard = useDashboardController(abaAtiva === 'dashboard' && permissoes.dashboard === true)
+  const admins = useAdminsController(abaAtiva === 'admins' && permissoes.admins === true)
   const tituloAtual = MENU_ITENS.find((item) => item.id === abaAtiva)?.label ?? 'Dashboard'
 
   return (
@@ -60,6 +69,7 @@ function PainelAdmin({ auth }) {
         abaAtiva={abaAtiva}
         onMudarAba={setAbaAtiva}
         usuario={auth.usuario}
+        adminPerfil={auth.adminPerfil}
         onLogout={auth.sair}
         saindo={auth.autenticando}
         badges={{ suporte: suporte.badgeCount }}
@@ -73,17 +83,18 @@ function PainelAdmin({ auth }) {
               Gerencie os concursos, editais e alunos do Bizzu Concursos.
             </p>
           </div>
-          {abaAtiva !== 'dashboard' && <button type="button" onClick={() => setFormulario({ modo: 'criar' })} className="inline-flex items-center gap-2 bg-bizzu-yellow hover:bg-bizzu-yellow-hover text-black font-semibold px-5 py-2.5 rounded-xl transition-colors cursor-pointer">
+          {abaAtiva === 'concursos' && <button type="button" onClick={() => setFormulario({ modo: 'criar' })} className="inline-flex items-center gap-2 bg-bizzu-yellow hover:bg-bizzu-yellow-hover text-black font-semibold px-5 py-2.5 rounded-xl transition-colors cursor-pointer">
             <Plus size={18} />
             <span>Novo Concurso</span>
           </button>}
         </header>
 
         {auth.erroAuth && <p role="alert" className="mb-4 text-sm text-red-300">{auth.erroAuth}</p>}
+        {!abaAtiva && <p role="status" className="rounded-xl border border-bizzu-border bg-bizzu-surface p-5 text-neutral-300">Nenhuma aba liberada para este administrador.</p>}
 
         {abaAtiva === 'dashboard' && (
           <Suspense fallback={<p role="status" className="motion-safe:animate-pulse text-neutral-400">Carregando Dashboard...</p>}>
-            <DashboardView controller={dashboard} concursos={controller} usuarios={usuariosController} onNavigate={setAbaAtiva} />
+            <DashboardView controller={dashboard} concursos={controller} usuarios={usuariosController} permissoes={permissoes} onNavigate={setAbaAtiva} />
           </Suspense>
         )}
 
@@ -137,6 +148,7 @@ function PainelAdmin({ auth }) {
         {abaAtiva === 'suporte' && (
           <SuporteView controller={suporte} />
         )}
+        {abaAtiva === 'admins' && <AdminsView controller={admins} usuario={auth.usuario} />}
       </main>
       {formulario && (
         <ConcursoFormModal

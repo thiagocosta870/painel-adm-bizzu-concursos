@@ -555,12 +555,14 @@ export default function SuporteView({ controller: c }) {
                   <span className="sr-only">Responder ao aluno</span>
                   <textarea
                     rows={3}
+                    maxLength={10000}
                     disabled={bloqueado}
                     value={c.textoResposta}
                     onChange={(event) => c.setTextoResposta(event.target.value)}
                     placeholder="Escreva sua resposta para o aluno..."
                     className="w-full resize-y rounded-xl border border-bizzu-border bg-bizzu-bg p-3 text-sm text-white placeholder:text-neutral-500 focus:border-bizzu-yellow focus:outline-none disabled:opacity-60"
                   />
+                  <span className="mt-1 block text-right text-[11px] text-neutral-500">{c.textoResposta.length.toLocaleString('pt-BR')} / 10.000</span>
                 </label>
 
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

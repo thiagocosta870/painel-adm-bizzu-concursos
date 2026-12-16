@@ -117,7 +117,11 @@ export function useSuporteController(habilitado) {
   }, [habilitado, chamadoSelecionadoId, chaveDetalhe])
 
   const carregandoLista = habilitado && estadoLista.chave !== chaveLista
-  const chamados = estadoLista.chamados
+  const chamados = useMemo(() => {
+    if (!chamadoSelecionadoId || !estadoDetalhe.chamado || estadoDetalhe.chamado.id !== chamadoSelecionadoId) return estadoLista.chamados
+    if (estadoLista.chamados.some((item) => item.id === chamadoSelecionadoId)) return estadoLista.chamados
+    return [estadoDetalhe.chamado, ...estadoLista.chamados]
+  }, [estadoLista.chamados, estadoDetalhe.chamado, chamadoSelecionadoId])
   const resumo = estadoLista.resumo
   const erroLista = estadoLista.erro
 
@@ -151,8 +155,8 @@ export function useSuporteController(habilitado) {
   const enviarResposta = useCallback(async ({ resolver = false } = {}) => {
     if (acaoEmAndamento.current || !chamadoSelecionadoId) return
     const mensagemLimpa = textoResposta.trim()
-    if (!mensagemLimpa) {
-      setErroAcao('Digite uma resposta antes de enviar.')
+    if (Array.from(mensagemLimpa).length < 2 || Array.from(mensagemLimpa).length > 10000) {
+      setErroAcao('A resposta deve ter entre 2 e 10.000 caracteres.')
       return
     }
 

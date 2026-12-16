@@ -17,14 +17,17 @@ const mensagensAuth = {
 
 export function useAuthController() {
   const [usuario, setUsuario] = useState(null)
+  const [adminPerfil, setAdminPerfil] = useState(null)
   const [carregandoAuth, setCarregandoAuth] = useState(true)
   const [autenticando, setAutenticando] = useState(false)
   const [erroAuth, setErroAuth] = useState(erroConfiguracaoAuth)
   const operacaoEmAndamento = useRef(false)
 
-  useEffect(() => observarAutenticacao((usuarioAtual, erro) => {
+  useEffect(() => observarAutenticacao((usuarioAtual, perfilAtual, erro) => {
     setUsuario(usuarioAtual)
+    setAdminPerfil(perfilAtual)
     if (erro) setErroAuth(erro.message)
+    else if (perfilAtual) setErroAuth(null)
     setCarregandoAuth(false)
   }), [])
 
@@ -32,12 +35,12 @@ export function useAuthController() {
     if (operacaoEmAndamento.current) return
     operacaoEmAndamento.current = true
     setAutenticando(true)
+    setCarregandoAuth(true)
     setErroAuth(null)
-
-    try {
-      await operacao()
-    } catch (erro) {
+    try { await operacao() }
+    catch (erro) {
       setErroAuth(erro.code ? mensagensAuth[erro.code] ?? mensagemPadrao : erro.message ?? mensagemPadrao)
+      setCarregandoAuth(false)
     } finally {
       operacaoEmAndamento.current = false
       setAutenticando(false)
@@ -45,10 +48,7 @@ export function useAuthController() {
   }
 
   return {
-    usuario,
-    carregandoAuth,
-    autenticando,
-    erroAuth,
+    usuario, adminPerfil, carregandoAuth, autenticando, erroAuth,
     configurado: !erroConfiguracaoAuth,
     entrarComEmail: (email, senha) => executar(() => loginComEmail(email, senha), 'Não foi possível entrar. Tente novamente.'),
     entrarComGoogle: () => executar(loginComGoogle, 'Não foi possível entrar com Google. Tente novamente.'),

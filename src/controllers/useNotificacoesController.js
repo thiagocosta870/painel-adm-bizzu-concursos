@@ -4,7 +4,7 @@ import { listarEditaisFirestore } from '../services/editaisFirestoreService.js'
 import { enviarNotificacao, listarNotificacoes, previewDestinatarios } from '../services/notificacoesService.js'
 import { criarDestinoNotificacao } from '../models/notificacaoModel.js'
 
-export function useNotificacoesController(habilitado) {
+export function useNotificacoesController(habilitado, podeLerConcursos = false, podeLerUsuarios = false) {
   const [publico, setPublico] = useState('todos')
   const [concursoId, setConcursoId] = useState('')
   const [usuarioId, setUsuarioId] = useState('')
@@ -26,7 +26,10 @@ export function useNotificacoesController(habilitado) {
   useEffect(() => {
     if (!habilitado) return
     let cancelado = false
-    Promise.allSettled([listarEditaisFirestore(), buscarUsuarios()]).then(([concursos, usuarios]) => {
+    Promise.allSettled([
+      podeLerConcursos ? listarEditaisFirestore() : Promise.resolve([]),
+      podeLerUsuarios ? buscarUsuarios() : Promise.resolve([]),
+    ]).then(([concursos, usuarios]) => {
       if (cancelado) return
       setCatalogos({
         concursos: concursos.status === 'fulfilled' ? concursos.value : [],
@@ -39,7 +42,7 @@ export function useNotificacoesController(habilitado) {
       })
     })
     return () => { cancelado = true }
-  }, [habilitado])
+  }, [habilitado, podeLerConcursos, podeLerUsuarios])
 
   useEffect(() => {
     if (!habilitado) return

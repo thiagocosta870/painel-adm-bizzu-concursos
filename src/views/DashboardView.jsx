@@ -5,7 +5,7 @@ import {
   VersoesChart, PushChart, StatusEditaisChart,
 } from '../components/DashboardCharts.jsx'
 
-export default function DashboardView({ controller: c, concursos, usuarios, onNavigate }) {
+export default function DashboardView({ controller: c, concursos, usuarios, permissoes, onNavigate }) {
   const kpis = c.dados?.kpis
   const analytics = c.dados?.analytics
   const firestore = c.dados?.firestore
@@ -21,7 +21,7 @@ export default function DashboardView({ controller: c, concursos, usuarios, onNa
     { titulo: 'Assuntos Mapeados', valor: kpis?.totalAssuntos ?? valorConcursos('totalAssuntos'), icone: ListChecks, aba: 'concursos' },
     { titulo: 'Disparo Diário', valor: kpis?.disparoDiario ?? '05:00', icone: Bell, aba: 'notificacoes' },
     { titulo: 'Usuários Cadastrados', valor: kpis?.totalUsuarios ?? (usuarios.carregando || usuarios.erro ? '—' : usuarios.resumoUsuarios.total), icone: Users, aba: 'usuarios' },
-  ]
+  ].filter((card) => permissoes[card.aba] === true)
 
   return (
     <div className="space-y-6">

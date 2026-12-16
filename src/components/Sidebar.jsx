@@ -2,9 +2,11 @@ import { LogOut } from 'lucide-react'
 import BrandLogo from './BrandLogo.jsx'
 import { MENU_ITENS } from '../models/navegacaoModel.js'
 
-export function Sidebar({ abaAtiva, onMudarAba, usuario, onLogout, saindo, badges = {} }) {
-  const nome = usuario.displayName?.trim() || 'Admin Bizzu'
-  const email = usuario.email
+const PERFIS = { super_admin: 'Super Admin', suporte: 'Suporte', conteudo: 'Conteúdo', personalizado: 'Personalizado' }
+
+export function Sidebar({ abaAtiva, onMudarAba, usuario, adminPerfil, onLogout, saindo, badges = {} }) {
+  const nome = adminPerfil.nome?.trim() || usuario.displayName?.trim() || 'Admin Bizzu'
+  const email = adminPerfil.email || usuario.email
   const identificacao = usuario.displayName?.trim() || email?.split('@')[0] || nome
   const iniciais = identificacao.split(/[\s._-]+/).filter(Boolean).slice(0, 2)
     .map((parte) => parte[0]).join('').toLocaleUpperCase('pt-BR')
@@ -16,7 +18,7 @@ export function Sidebar({ abaAtiva, onMudarAba, usuario, onLogout, saindo, badge
       </div>
 
       <nav aria-label="Navegação principal" className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-1.5">
-          {MENU_ITENS.map((item) => {
+          {MENU_ITENS.filter((item) => adminPerfil.permissoes?.[item.permissao ?? item.id] === true).map((item) => {
             const Icone = item.icon
             const ativo = abaAtiva === item.id
             const contagemBadge = Number(badges[item.id] ?? 0)
@@ -59,6 +61,7 @@ export function Sidebar({ abaAtiva, onMudarAba, usuario, onLogout, saindo, badge
           <div className="min-w-0">
             <p className="text-sm font-medium text-white truncate" title={nome}>{nome}</p>
             <p className="text-xs text-neutral-400 truncate" title={email}>{email}</p>
+            <span className="mt-1 inline-block rounded-full border border-bizzu-yellow/30 bg-bizzu-yellow/10 px-2 py-0.5 text-[10px] font-medium text-bizzu-yellow">{PERFIS[adminPerfil.perfil] ?? adminPerfil.perfil}</span>
           </div>
         </div>
 
