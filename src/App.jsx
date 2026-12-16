@@ -20,6 +20,8 @@ import NotificacoesView from './views/NotificacoesView.jsx'
 import SuporteView from './views/SuporteView.jsx'
 import AdminsView from './views/AdminsView.jsx'
 import { useAdminsController } from './controllers/useAdminsController.js'
+import { usePlanosController } from './controllers/usePlanosController.js'
+import PlanosView from './views/PlanosView.jsx'
 
 const DashboardView = lazy(() => import('./views/DashboardView.jsx'))
 
@@ -61,6 +63,7 @@ function PainelAdmin({ auth }) {
   const suporte = useSuporteController(permissoes.suporte === true)
   const dashboard = useDashboardController(abaAtiva === 'dashboard' && permissoes.dashboard === true)
   const admins = useAdminsController(abaAtiva === 'admins' && permissoes.admins === true)
+  const planos = usePlanosController(abaAtiva === 'planos' && permissoes.planos === true)
   const tituloAtual = MENU_ITENS.find((item) => item.id === abaAtiva)?.label ?? 'Dashboard'
 
   return (
@@ -149,6 +152,7 @@ function PainelAdmin({ auth }) {
           <SuporteView controller={suporte} />
         )}
         {abaAtiva === 'admins' && <AdminsView controller={admins} usuario={auth.usuario} />}
+        {abaAtiva === 'planos' && <PlanosView controller={planos} />}
       </main>
       {formulario && (
         <ConcursoFormModal

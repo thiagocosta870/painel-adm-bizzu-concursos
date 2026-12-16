@@ -6,7 +6,7 @@ export const ABAS_ADMIN = [
   { chave: 'usuarios', label: 'Usuários' },
   { chave: 'notificacoes', label: 'Notificações' },
   { chave: 'suporte', label: 'Suporte' },
-  { chave: 'planos', label: 'Planos (futuro)' },
+  { chave: 'planos', label: 'Planos' },
   { chave: 'admins', label: 'Equipe / ADMs' },
 ]
 

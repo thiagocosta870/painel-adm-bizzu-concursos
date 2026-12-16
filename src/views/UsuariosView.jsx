@@ -1,6 +1,7 @@
 import { Bell, Eye, RefreshCw, Search, UserPlus, Users, UserRoundX } from 'lucide-react'
 import CardResumo from '../components/CardResumo.jsx'
 import UsuarioDetalhesModal from '../components/UsuarioDetalhesModal.jsx'
+import { statusPlano } from '../models/planoModel.js'
 
 export default function UsuariosView({ controller }) {
   const {
@@ -58,6 +59,7 @@ export default function UsuariosView({ controller }) {
               <tr>
                 <th scope="col" className="px-5 py-3">Nome</th>
                 <th scope="col" className="px-5 py-3">E-mail</th>
+                <th scope="col" className="px-5 py-3">Plano</th>
                 <th scope="col" className="px-5 py-3 whitespace-nowrap">Data de cadastro</th>
                 <th scope="col" className="px-5 py-3">Push</th>
                 <th scope="col" className="px-5 py-3 text-right">Ações</th>
@@ -68,6 +70,7 @@ export default function UsuariosView({ controller }) {
                 <tr key={usuario.docId} className="hover:bg-bizzu-surface-hover">
                   <td className="px-5 py-4 font-medium text-white">{usuario.nome}</td>
                   <td className="px-5 py-4 text-neutral-300">{usuario.email}</td>
+                  <td className="px-5 py-4"><span className={`rounded-full border px-2 py-1 text-[11px] font-semibold ${statusPlano(usuario) === 'pro' ? 'border-bizzu-yellow/40 bg-bizzu-yellow/15 text-bizzu-yellow' : 'border-neutral-600 bg-bizzu-bg text-neutral-300'}`}>{statusPlano(usuario) === 'pro' ? 'PRO' : 'GRÁTIS'}</span></td>
                   <td className="px-5 py-4 whitespace-nowrap text-neutral-300">{usuario.criadoEmFormatado}</td>
                   <td className="px-5 py-4">
                     <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${usuario.temPush ? 'bg-emerald-500/15 text-emerald-400' : 'bg-neutral-500/20 text-neutral-300'}`}>

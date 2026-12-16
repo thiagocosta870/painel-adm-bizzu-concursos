@@ -315,6 +315,7 @@ export default function SuporteView({ controller: c }) {
                         <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${classeBadgeStatus(item.status)}`}>
                           {item.statusLabel}
                         </span>
+                        {item.prioritario && <span className="inline-flex items-center rounded-full border border-bizzu-yellow/40 bg-bizzu-yellow/15 px-2 py-0.5 text-[11px] font-semibold text-bizzu-yellow">PRO / Prioritário</span>}
                         <span className="inline-flex items-center rounded-full border border-bizzu-border bg-bizzu-surface px-2 py-0.5 text-[11px] text-neutral-300">
                           {item.categoriaLabel}
                         </span>
@@ -407,6 +408,7 @@ export default function SuporteView({ controller: c }) {
                       <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${classeBadgeStatus(chamado.status)}`}>
                         {chamado.statusLabel}
                       </span>
+                      {chamado.prioritario && <span className="inline-flex items-center rounded-full border border-bizzu-yellow/40 bg-bizzu-yellow/15 px-2.5 py-0.5 text-xs font-semibold text-bizzu-yellow">PRO / Prioritário</span>}
                       <span className="inline-flex items-center rounded-full border border-bizzu-border bg-bizzu-bg px-2.5 py-0.5 text-xs text-neutral-300">
                         {chamado.categoriaLabel}
                       </span>

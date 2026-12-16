@@ -129,6 +129,7 @@ export function normalizarChamadoResumo(item, indice = 0) {
     categoriaLabel: labelCategoria(item?.categoria),
     status,
     statusLabel: labelStatus(status),
+    prioritario: item?.prioritario === true || item?.planoUsuario === 'pro',
     alunoNome: String(
       item?.usuarioNome ?? item?.alunoNome ?? item?.nomeAluno ?? aluno?.nome ?? aluno?.displayName ?? 'Aluno',
     ).trim() || 'Aluno',
